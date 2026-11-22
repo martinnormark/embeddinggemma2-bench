@@ -1,0 +1,67 @@
+EmbeddingGemma 2 cross-modal alignment
+server: http://127.0.0.1:9931  model: ggml-org/embeddinggemma-2-GGUF:BF16
+sample: 40 Flickr30k images, 200 captions, embedding dim 768, splits {'train': 35, 'val': 2, 'test': 3}
+Gallery is a few dozen photos, so recall is an easy probe. The cosine gap is the part that would still matter in a larger pool.
+Images are embedded with no task prefix. Text prefixes follow the EmbeddingGemma 2 model card.
+
+Text-to-image: each caption retrieves from the image pool (chance R@1 = 1/N).
+format                     R@1     R@5     MRR  med rank  best cos  other cos     gap
+search_query             0.985   1.000   0.992       1.0     0.756      0.574   0.182
+sentence_similarity      0.985   1.000   0.990       1.0     0.755      0.628   0.127
+document                 0.980   1.000   0.989       1.0     0.757      0.606   0.151
+raw                      0.985   1.000   0.993       1.0     0.719      0.529   0.190
+
+Image-to-text: each image retrieves from the caption pool. A hit is any caption of that image.
+format                     R@1     R@5     MRR  med rank  best cos  other cos     gap
+search_query             1.000   1.000   1.000       1.0     0.782      0.574   0.208
+sentence_similarity      1.000   1.000   1.000       1.0     0.775      0.628   0.147
+document                 1.000   1.000   1.000       1.0     0.782      0.606   0.176
+raw                      1.000   1.000   1.000       1.0     0.745      0.529   0.216
+
+Shuffle control: mean R@1 over 30 random label permutations is 0.023, chance 0.025.
+Search-query cosines barely overlap: matched p10 0.719, unmatched p90 0.619.
+
+Matryoshka truncation of the search-query text-to-image setup, re-normalized:
+   dim     R@1     MRR     gap
+   768   0.985   0.992   0.182
+   512   0.980   0.989   0.182
+   256   0.985   0.992   0.180
+   128   0.975   0.983   0.118
+    64   0.895   0.939   0.171
+
+Search-query text-to-image by caption position (0 is the first Flickr caption):
+  position 0: n= 40  R@1 1.000  mean rank 1.0
+  position 1: n= 40  R@1 1.000  mean rank 1.0
+  position 2: n= 40  R@1 0.975  mean rank 1.0
+  position 3: n= 40  R@1 0.975  mean rank 1.0
+  position 4: n= 40  R@1 0.975  mean rank 1.1
+
+Nearest captions for a few images (search-query text):
+- 1000092795.jpg [train]  best own caption rank 1  cos 0.743
+    own: Two young guys with shaggy hair look at their hands while hanging out in the yard.
+    #1 0.743 (same) Two young, White males are outside near many bushes.
+    #2 0.737 (same) Two men in green shirts are standing in a yard.
+    #3 0.726 (same) Two young guys with shaggy hair look at their hands while hanging out in the yard.
+- 2500028059.jpg [train]  best own caption rank 1  cos 0.776
+    own: A man with a red and black striped sweater and dirty blond-hair jumping high, over a ramp with hearts and lips on it.
+    #1 0.776 (same) A man jumping off a ramp on a skateboard in a crowded park.
+    #2 0.748 (same) A man in midair had just skated off a ramp with others watching him.
+    #3 0.738 (same) A guy in gray pants and a black and red jacket skateboarding on a colorful ramp.
+- 3283784058.jpg [train]  best own caption rank 1  cos 0.801
+    own: A silhouetted figure stands at the top of a snow-covered peak at the end of some tracks.
+    #1 0.801 (same) A hiker is standing at the top of a snow covered peak looking at the beautiful view.
+    #2 0.798 (same) A person is standing on top of a snow covered mountain.
+    #3 0.786 (same) A silhouetted figure stands at the top of a snow-covered peak at the end of some tracks.
+- 4328463789.jpg [train]  best own caption rank 1  cos 0.819
+    own: There is an Asian man sleeping in a cardboard box that has Connie written on it in green lettering.
+    #1 0.819 (same) There is an Asian man sleeping in a cardboard box that has Connie written on it in green lettering.
+    #2 0.798 (same) An Asian man laying in an empty cardboard box.
+    #3 0.774 (same) A young boy is taking a nap underneath a piece of cardboard that reads, "Connie Facial Tissues."
+- 4950994410.jpg [train]  best own caption rank 1  cos 0.792
+    own: A group of people on a cliff one with no shirt and khaki shorts, one in a black ball cap, white shirt and black shorts and another in a striped shirt, black shorts holding a video camera.
+    #1 0.792 (same) A group of men and women hanging out on a cliff and recording scenery.
+    #2 0.784 (same) Men are filming people by a mountainside.
+    #3 0.783 (same) A camera crew shooting images on a mountainous landscape.
+
+Color sanity: red-image vs 'a solid red square' 0.769, vs 'a blue ocean wave' 0.564, red-image vs blue-image 0.881.
+Duplicate image cosine (same jpeg embedded twice): 1.000.

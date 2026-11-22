@@ -1,0 +1,66 @@
+EmbeddingGemma 2 local throughput
+CPU: AMD Ryzen 7 8745HS w/ Radeon 780M Graphics (16 threads), RAM 27.2 GiB
+GPU: AMD Radeon 780M (Hawk Point) via amdgpu 1002:1900, carved VRAM 4.0 GiB
+Server pid 42543, vulkan mapped: True, build b12607-1fdda89a4, slots 4, weights BF16 (542 MB text GGUF), ctx 262144
+Returned vectors are 768-d and L2-normalized. GGUF meta n_embd is 512 (text hidden size, not the embedding width).
+Physical batch on this server is 512 tokens. A bigger request returns HTTP 500. Photos up to 512px stay near 80 vision tokens, so about six fit in one call. A 1024px photo uses several times as many tokens. Extra concurrency uses the parallel slots.
+
+Text, one string per request:
+  short               5 tok      88.96 emb/s  p50    11.2 ms  p95    12.3 ms  tok/s     445
+  medium            114 tok      17.28 emb/s  p50    57.7 ms  p95    60.7 ms  tok/s    1970
+  long              450 tok       8.82 emb/s  p50   113.4 ms  p95   113.8 ms  tok/s    3967
+
+Text, several strings in one request (kept under the physical batch):
+  short query      batch 1      5 tok each      86.32 emb/s  p50    11.5 ms  p95    12.1 ms  tok/s     432
+  short query      batch 8      5 tok each     141.88 emb/s  p50    56.3 ms  p95    57.2 ms  tok/s     709
+  short query      batch 32     5 tok each     133.87 emb/s  p50   234.1 ms  p95   267.0 ms  tok/s     669
+  short query      batch 64     5 tok each     132.11 emb/s  p50   484.5 ms  p95   486.2 ms  tok/s     661
+  short query      batch 96     5 tok each     134.99 emb/s  p50   725.7 ms  p95   731.6 ms  tok/s     675
+  medium doc       batch 1    114 tok each      16.69 emb/s  p50    59.9 ms  p95    60.4 ms  tok/s    1903
+  medium doc       batch 2    114 tok each      28.91 emb/s  p50    69.3 ms  p95    70.9 ms  tok/s    3296
+  medium doc       batch 4    114 tok each      34.61 emb/s  p50   115.6 ms  p95   116.0 ms  tok/s    3946
+
+Text, medium document, concurrent single-string requests:
+  workers 1     16.62 emb/s  p50    60.1 ms  p95    61.4 ms  tok/s    1895
+  workers 2     28.63 emb/s  p50    69.3 ms  p95    72.1 ms  tok/s    3264
+  workers 4     26.34 emb/s  p50   151.6 ms  p95   152.5 ms  tok/s    3003
+  workers 8     34.04 emb/s  p50   226.1 ms  p95   280.8 ms  tok/s    3880
+
+Images, one photo per request:
+  64px           1.6 KiB    81 tok       4.41 img/s  p50   226.5 ms  p95   228.2 ms  tok/s     357
+  256px         19.7 KiB    81 tok       4.39 img/s  p50   227.7 ms  p95   229.3 ms  tok/s     355
+  512px         69.3 KiB    81 tok       4.37 img/s  p50   229.8 ms  p95   230.8 ms  tok/s     354
+  1024px       183.1 KiB   251 tok       1.58 img/s  p50   650.9 ms  p95   652.5 ms  tok/s     396
+  native        61.7 KiB    74 tok       4.80 img/s  p50   211.5 ms  p95   212.7 ms  tok/s     355
+
+Images, several copies of the native photo in one request:
+  batch 1       4.98 img/s  p50   198.8 ms  p95   211.9 ms  tok/s     368
+  batch 2       5.39 img/s  p50   374.3 ms  p95   376.2 ms  tok/s     399
+  batch 4       5.68 img/s  p50   703.7 ms  p95   704.8 ms  tok/s     421
+  batch 6       5.55 img/s  p50  1080.3 ms  p95  1084.9 ms  tok/s     411
+
+Images, concurrent single-photo requests (native jpeg):
+  workers 1      4.94 img/s  p50   200.9 ms  p95   213.1 ms  tok/s     365
+  workers 2      4.78 img/s  p50   417.8 ms  p95   420.6 ms  tok/s     354
+  workers 4      5.66 img/s  p50   725.9 ms  p95   735.4 ms  tok/s     419
+  workers 8      5.71 img/s  p50  1386.2 ms  p95  1590.9 ms  tok/s     423
+
+Video, one clip per request. Clips are time-compressed MSR-VTT footage:
+  0.50s      0.50s   185 tok       1.89 clip/s  p50   533.9 ms  p95   545.1 ms  tok/s     350
+  1.00s      1.00s   357 tok       1.10 clip/s  p50   908.8 ms  p95   915.9 ms  tok/s     393
+  1.25s      1.25s   443 tok       0.92 clip/s  p50  1085.3 ms  p95  1092.7 ms  tok/s     409
+  still               84 tok       4.29 img/s  p50   233.9 ms  p95   235.0 ms  tok/s     360
+
+Video, concurrent single-clip requests (1.0s encodes):
+  workers 1      1.10 clip/s  p50   912.4 ms  p95   916.5 ms  tok/s     391
+  workers 2      1.23 clip/s  p50  1550.2 ms  p95  1670.5 ms  tok/s     441
+  workers 4      1.28 clip/s  p50  1547.0 ms  p95  5978.1 ms  tok/s     457
+  workers 8      1.28 clip/s  p50  3910.3 ms  p95 11965.9 ms  tok/s     455
+
+Sustained (~20s), best practical batches:
+  short query x96          134.30 emb/s  p50   720.8 ms  p95   724.6 ms  tok/s     671  gpu busy avg 89%  acpitz 20C amdgpu 59C iwlwifi_1 43C k10temp 65C nvme 29C r8169_0_100:00 42C spd5118 42C
+  medium doc x4             34.30 emb/s  p50   116.6 ms  p95   117.4 ms  tok/s    3911  gpu busy avg 95%  acpitz 20C amdgpu 65C iwlwifi_1 45C k10temp 67C nvme 29C r8169_0_100:00 44C spd5118 44C
+  native jpeg x6             5.84 img/s  p50  1018.6 ms  p95  1093.4 ms  tok/s     432  gpu busy avg 95%  acpitz 20C amdgpu 71C iwlwifi_1 46C k10temp 71C nvme 30C r8169_0_100:00 44C spd5118 44C
+  video 1.0s x4              1.45 clip/s  p50  1375.8 ms  p95 10803.9 ms  tok/s     516  gpu busy avg 98%  acpitz 20C amdgpu 75C iwlwifi_1 47C k10temp 73C nvme 30C r8169_0_100:00 45C spd5118 44C
+
+At the sustained rates, 10,000 photos would take about 0.48 h and 10,000 one-second clips about 1.92 h. 100,000 short queries would take about 12.4 min, and 100,000 medium documents about 48.6 min. That pace is from a short run, so a long indexing job can still slow down if the machine heats up.
