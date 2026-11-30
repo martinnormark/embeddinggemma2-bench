@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-modal alignment of a local EmbeddingGemma 2 server.
+"""Cross-modal alignment of a local embedding server on Flickr30k.
 
 Downloads a small spread of Flickr30k image/caption pairs from the Hugging Face
 datasets server, embeds the images and the captions, and measures whether a
@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from client import USER_AGENT, Client, EmbedError
+from models import Profile, add_model_arguments, get_profile, truncation_widths
 
 ROOT = Path(__file__).resolve().parent
 DATASET = "nlphuji/flickr30k"
@@ -31,26 +32,6 @@ ROWS_URL = (
     "https://datasets-server.huggingface.co/rows"
     "?dataset=nlphuji/flickr30k&config=TEST&split=test"
     f"&revision={FLICKR_REVISION}&offset={{offset}}&length=1"
-)
-
-# Model-card task prefixes. Prefixes apply to text only; images are sent raw.
-def as_search_query(text: str) -> str:
-    return f"task: search result | query: {text}"
-
-
-def as_similarity(text: str) -> str:
-    return f"task: sentence similarity | query: {text}"
-
-
-def as_document(text: str) -> str:
-    return f"title: none | text: {text}"
-
-
-TEXT_FORMATS = (
-    ("search_query", as_search_query),
-    ("sentence_similarity", as_similarity),
-    ("document", as_document),
-    ("raw", lambda text: text),
 )
 
 
@@ -76,7 +57,7 @@ def dot(left: list[float], right: list[float]) -> float:
 
 
 def truncate(vectors: list[list[float]], dim: int) -> list[list[float]]:
-    """Matryoshka slice. The server returns a unit vector; shorter slices are re-normalized."""
+    """Keep the first ``dim`` values. The server returns a unit vector; shorter slices are re-normalized."""
     out = []
     for vector in vectors:
         piece = vector[:dim]
@@ -299,8 +280,10 @@ def recall_by_caption_position(records, ranks) -> dict:
 
 
 def render_report(report: dict) -> str:
+    profile = get_profile(report.get("profile"))
+    adjective = profile.primary_adjective
     lines = []
-    lines.append("EmbeddingGemma 2 cross-modal alignment")
+    lines.append(f"{profile.title} cross-modal alignment")
     lines.append(f"server: {report['server']['base']}  model: {report['server']['model']}")
     lines.append(
         f"sample: {report['sample']['n_images']} Flickr30k images, "
@@ -311,9 +294,7 @@ def render_report(report: dict) -> str:
         "Gallery is a few dozen photos, so recall is an easy probe. "
         "The cosine gap is the part that would still matter in a larger pool."
     )
-    lines.append(
-        "Images are embedded with no task prefix. Text prefixes follow the EmbeddingGemma 2 model card."
-    )
+    lines.append(profile.prefix_note)
     lines.append("")
     lines.append("Text-to-image: each caption retrieves from the image pool (chance R@1 = 1/N).")
     lines.append(
@@ -345,23 +326,25 @@ def render_report(report: dict) -> str:
         f"{control['recall_at_1_mean']:.3f}, chance {control['chance_recall_at_1']:.3f}."
     )
     primary = report["text_to_image"][0]
+    separated = primary["matched_cosine_p10"] > primary["unmatched_cosine_p90"]
     lines.append(
-        f"Search-query cosines barely overlap: matched p10 {primary['matched_cosine_p10']:.3f}, "
+        f"{adjective.capitalize()} cosines {'barely overlap' if separated else 'overlap'}: "
+        f"matched p10 {primary['matched_cosine_p10']:.3f}, "
         f"unmatched p90 {primary['unmatched_cosine_p90']:.3f}."
     )
     lines.append("")
-    lines.append("Matryoshka truncation of the search-query text-to-image setup, re-normalized:")
+    lines.append(f"{profile.truncation_label} of the {adjective} text-to-image setup, re-normalized:")
     lines.append(f"{'dim':>6} {'R@1':>7} {'MRR':>7} {'gap':>7}")
     for row in report["matryoshka"]:
         lines.append(f"{row['dim']:6d} {row['recall_at_1']:7.3f} {row['mrr']:7.3f} {row['gap']:7.3f}")
     lines.append("")
-    lines.append("Search-query text-to-image by caption position (0 is the first Flickr caption):")
+    lines.append(f"{adjective.capitalize()} text-to-image by caption position (0 is the first Flickr caption):")
     for position, row in report["by_caption_position"].items():
         lines.append(
             f"  position {position}: n={row['n']:3d}  R@1 {row['recall_at_1']:.3f}  mean rank {row['mean_rank']:.1f}"
         )
     lines.append("")
-    lines.append("Nearest captions for a few images (search-query text):")
+    lines.append(f"Nearest captions for a few images ({adjective} text):")
     for example in report["examples"]:
         lines.append(
             f"- {example['filename']} [{example['split']}]  best own caption rank {example['best_own_rank']}"
@@ -400,14 +383,14 @@ def color_png(rgb: tuple[int, int, int], size: int = 128) -> bytes:
     )
 
 
-def run_sanity(client: Client) -> dict:
+def run_sanity(client: Client, profile: Profile) -> dict:
     red = color_png((220, 30, 30))
     blue = color_png((30, 30, 220))
     images = client.embed_images([red, blue, red])
     texts = client.embed_texts(
         [
-            as_search_query("a solid red square"),
-            as_search_query("a blue ocean wave"),
+            profile.primary_formatter("a solid red square"),
+            profile.primary_formatter("a blue ocean wave"),
         ]
     )
     return {
@@ -420,10 +403,13 @@ def run_sanity(client: Client) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", default="http://127.0.0.1:9931")
+    add_model_arguments(parser)
     parser.add_argument("--n", type=int, default=40, help="number of images to sample")
     parser.add_argument("--refresh", action="store_true", help="re-download pairs even if cached")
     args = parser.parse_args()
+    profile = get_profile(args.model)
+    args.base = args.base or profile.base
+    primary = profile.primary_format
 
     client = Client(args.base)
     try:
@@ -444,10 +430,10 @@ def main() -> int:
     image_seconds = time.perf_counter() - image_started
 
     records = caption_records(pairs)
-    print(f"embedding {len(records)} captions in four text formats", file=sys.stderr)
+    print(f"embedding {len(records)} captions in {len(profile.text_formats)} text format(s)", file=sys.stderr)
     text_started = time.perf_counter()
     text_by_format: dict[str, list[list[float]]] = {}
-    for name, formatter in TEXT_FORMATS:
+    for name, formatter in profile.text_formats:
         text_by_format[name] = client.embed_texts([formatter(record["text"]) for record in records], batch=16)
     text_seconds = time.perf_counter() - text_started
 
@@ -462,7 +448,7 @@ def main() -> int:
     text_to_image = []
     image_to_text = []
     search_metrics = None
-    for name, _formatter in TEXT_FORMATS:
+    for name, _formatter in profile.text_formats:
         text_vecs = text_by_format[name]
         t2i = evaluate(text_vecs, image_vecs, image_relevant)
         caption_sets = []
@@ -471,7 +457,7 @@ def main() -> int:
         i2t = evaluate(image_vecs, text_vecs, caption_sets)
         text_to_image.append(summarize_format(name, t2i))
         image_to_text.append(summarize_format(name, i2t))
-        if name == "search_query":
+        if name == primary:
             search_metrics = t2i
 
     assert search_metrics is not None
@@ -482,25 +468,24 @@ def main() -> int:
         rng.shuffle(permutation)
         shuffled_relevant = [{permutation[record["image_index"]]} for record in records]
         shuffle_scores.append(
-            evaluate(text_by_format["search_query"], image_vecs, shuffled_relevant)["recall_at_1"]
+            evaluate(text_by_format[primary], image_vecs, shuffled_relevant)["recall_at_1"]
         )
 
     matryoshka = []
-    for width in (768, 512, 256, 128, 64):
-        if width > dim:
-            continue
+    for width in truncation_widths(dim):
         metrics = evaluate(
-            truncate(text_by_format["search_query"], width),
+            truncate(text_by_format[primary], width),
             truncate(image_vecs, width),
             image_relevant,
         )
-        matryoshka.append(summarize_format(f"search_query@{width}", metrics) | {"dim": width})
+        matryoshka.append(summarize_format(f"{primary}@{width}", metrics) | {"dim": width})
 
     splits: dict[str, int] = {}
     for pair in pairs:
         splits[str(pair.get("split"))] = splits.get(str(pair.get("split")), 0) + 1
 
     report = {
+        "profile": profile.key,
         "server": {"base": args.base, "model": model_id},
         "sample": {
             "dataset": DATASET,
@@ -511,7 +496,7 @@ def main() -> int:
             "image_embed_seconds": image_seconds,
             "text_embed_seconds": text_seconds,
             "images_per_second": len(pairs) / image_seconds,
-            "captions_per_second": len(records) * len(TEXT_FORMATS) / text_seconds,
+            "captions_per_second": len(records) * len(profile.text_formats) / text_seconds,
         },
         "text_to_image": text_to_image,
         "image_to_text": image_to_text,
@@ -524,14 +509,12 @@ def main() -> int:
         },
         "matryoshka": [{key: value for key, value in row.items() if key != "ranks"} for row in matryoshka],
         "by_caption_position": recall_by_caption_position(records, search_metrics["ranks"]),
-        "examples": examples_for(pairs, records, image_vecs, text_by_format["search_query"]),
-        "sanity": run_sanity(client),
+        "examples": examples_for(pairs, records, image_vecs, text_by_format[primary]),
+        "sanity": run_sanity(client, profile),
         "elapsed_seconds": time.perf_counter() - started,
     }
-    # matryoshka rows were summarized with ranks stripped already via summarize_format
-    # but summarize_format doesn't include dim only. ranks already removed. Good.
 
-    out_dir = ROOT / "results"
+    out_dir = profile.results
     out_dir.mkdir(parents=True, exist_ok=True)
     text = render_report(report)
     (out_dir / "alignment.txt").write_text(text)

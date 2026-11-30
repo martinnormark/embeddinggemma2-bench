@@ -1,0 +1,507 @@
+{
+  "profile": "mistral-embed",
+  "server": {
+    "base": "http://127.0.0.1:9932",
+    "model": "Mistral-Multimodal-Embed-1B-Q8_0",
+    "video_frames": 16
+  },
+  "source": {
+    "repo": "friedrichor/MSR-VTT",
+    "revision": "c1af215a96934854f42683c19c51391aaee6f962",
+    "captions": "msrvtt_test_1k.json",
+    "zip": "MSRVTT_Videos.zip",
+    "zip_member_prefix": "video/",
+    "time_compress_seconds": null
+  },
+  "sample": {
+    "n_videos": 20,
+    "dim": 1024,
+    "mean_video_tokens": 768.0,
+    "max_video_tokens": 768,
+    "video_embed_seconds": 46.446763874962926,
+    "videos_per_second": 0.4306005054268372,
+    "clips": [
+      {
+        "video_id": "video7020",
+        "file": "video7020.mp4",
+        "caption": "a woman creating a fondant baby and flower",
+        "category": 10,
+        "duration_seconds": 11.666667,
+        "clip": "data/msrvtt/raw/video7020.mp4",
+        "frame": "data/msrvtt/frames/video7020.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video7163",
+        "file": "video7163.mp4",
+        "caption": "a young man is touching a young girls back",
+        "category": 7,
+        "duration_seconds": 13.666667,
+        "clip": "data/msrvtt/raw/video7163.mp4",
+        "frame": "data/msrvtt/frames/video7163.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video7341",
+        "file": "video7341.mp4",
+        "caption": "in an interview a person in advocating education among the populace",
+        "category": 7,
+        "duration_seconds": 18.666667,
+        "clip": "data/msrvtt/raw/video7341.mp4",
+        "frame": "data/msrvtt/frames/video7341.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video7445",
+        "file": "video7445.mp4",
+        "caption": "a man is talking and playing a video game",
+        "category": 9,
+        "duration_seconds": 11.666667,
+        "clip": "data/msrvtt/raw/video7445.mp4",
+        "frame": "data/msrvtt/frames/video7445.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video7583",
+        "file": "video7583.mp4",
+        "caption": "a princess tries not to cry in front of malificent",
+        "category": 7,
+        "duration_seconds": 12.666667,
+        "clip": "data/msrvtt/raw/video7583.mp4",
+        "frame": "data/msrvtt/frames/video7583.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video7751",
+        "file": "video7751.mp4",
+        "caption": "two women rare sitting speaking on sites in los angeles",
+        "category": 11,
+        "duration_seconds": 10.666667,
+        "clip": "data/msrvtt/raw/video7751.mp4",
+        "frame": "data/msrvtt/frames/video7751.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video7839",
+        "file": "video7839.mp4",
+        "caption": "this is a vine sports compilation",
+        "category": 3,
+        "duration_seconds": 14.666667,
+        "clip": "data/msrvtt/raw/video7839.mp4",
+        "frame": "data/msrvtt/frames/video7839.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8027",
+        "file": "video8027.mp4",
+        "caption": "a video game is played",
+        "category": 7,
+        "duration_seconds": 20.666667,
+        "clip": "data/msrvtt/raw/video8027.mp4",
+        "frame": "data/msrvtt/frames/video8027.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8255",
+        "file": "video8255.mp4",
+        "caption": "a man is playing piano",
+        "category": 1,
+        "duration_seconds": 15.666667,
+        "clip": "data/msrvtt/raw/video8255.mp4",
+        "frame": "data/msrvtt/frames/video8255.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8335",
+        "file": "video8335.mp4",
+        "caption": "a beautiful waterfall is flowing into the pool of water below it as the camera pans around the area",
+        "category": 11,
+        "duration_seconds": 10.666667,
+        "clip": "data/msrvtt/raw/video8335.mp4",
+        "frame": "data/msrvtt/frames/video8335.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8480",
+        "file": "video8480.mp4",
+        "caption": "impoverished children are eating and a man is talking",
+        "category": 16,
+        "duration_seconds": 14.666667,
+        "clip": "data/msrvtt/raw/video8480.mp4",
+        "frame": "data/msrvtt/frames/video8480.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8669",
+        "file": "video8669.mp4",
+        "caption": "anchor talking about a shows",
+        "category": 18,
+        "duration_seconds": 20.666667,
+        "clip": "data/msrvtt/raw/video8669.mp4",
+        "frame": "data/msrvtt/frames/video8669.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8804",
+        "file": "video8804.mp4",
+        "caption": "two men are in the classroom and having conversation",
+        "category": 12,
+        "duration_seconds": 12.666667,
+        "clip": "data/msrvtt/raw/video8804.mp4",
+        "frame": "data/msrvtt/frames/video8804.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video8903",
+        "file": "video8903.mp4",
+        "caption": "there are crocodiles about to eat the group of people walking across the water",
+        "category": 8,
+        "duration_seconds": 13.666667,
+        "clip": "data/msrvtt/raw/video8903.mp4",
+        "frame": "data/msrvtt/frames/video8903.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video9017",
+        "file": "video9017.mp4",
+        "caption": "the man is driving his motorbike fast and having problems on the race",
+        "category": 9,
+        "duration_seconds": 12.666667,
+        "clip": "data/msrvtt/raw/video9017.mp4",
+        "frame": "data/msrvtt/frames/video9017.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video9233",
+        "file": "video9233.mp4",
+        "caption": "a man is giving a speech",
+        "category": 15,
+        "duration_seconds": 25.666667,
+        "clip": "data/msrvtt/raw/video9233.mp4",
+        "frame": "data/msrvtt/frames/video9233.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video9332",
+        "file": "video9332.mp4",
+        "caption": "a girl plays a videogame",
+        "category": 13,
+        "duration_seconds": 10.666667,
+        "clip": "data/msrvtt/raw/video9332.mp4",
+        "frame": "data/msrvtt/frames/video9332.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video9511",
+        "file": "video9511.mp4",
+        "caption": "a person is riding red car on road",
+        "category": 19,
+        "duration_seconds": 11.666667,
+        "clip": "data/msrvtt/raw/video9511.mp4",
+        "frame": "data/msrvtt/frames/video9511.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video9685",
+        "file": "video9685.mp4",
+        "caption": "people practising marshal arts",
+        "category": 1,
+        "duration_seconds": 11.666667,
+        "clip": "data/msrvtt/raw/video9685.mp4",
+        "frame": "data/msrvtt/frames/video9685.jpg",
+        "video_tokens": 768
+      },
+      {
+        "video_id": "video9804",
+        "file": "video9804.mp4",
+        "caption": "a display of clips of the movie there will be blood",
+        "category": 16,
+        "duration_seconds": 11.666667,
+        "clip": "data/msrvtt/raw/video9804.mp4",
+        "frame": "data/msrvtt/frames/video9804.jpg",
+        "video_tokens": 768
+      }
+    ]
+  },
+  "text_to_video": [
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.8,
+      "recall_at_5": 0.95,
+      "mrr": 0.8738095238095237,
+      "mean_rank": 1.5,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.22967292242133372,
+      "best_matched_cosine_mean": 0.22967292242133372,
+      "unmatched_cosine_mean": 0.054365191093889306,
+      "matched_cosine_p10": 0.1699214460275406,
+      "matched_cosine_p50": 0.23757617099924472,
+      "unmatched_cosine_p90": 0.12893698641567233,
+      "gap": 0.17530773132744443,
+      "format": "raw"
+    }
+  ],
+  "video_to_text": [
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.75,
+      "recall_at_5": 0.95,
+      "mrr": 0.8488095238095237,
+      "mean_rank": 1.55,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.22967292242133372,
+      "best_matched_cosine_mean": 0.22967292242133372,
+      "unmatched_cosine_mean": 0.054365191093889306,
+      "matched_cosine_p10": 0.1699214460275406,
+      "matched_cosine_p50": 0.23757617099924472,
+      "unmatched_cosine_p90": 0.12893698641567233,
+      "gap": 0.17530773132744443,
+      "format": "raw"
+    }
+  ],
+  "middle_frame_text_to_image": {
+    "n_queries": 20,
+    "n_gallery": 20,
+    "recall_at_1": 0.6,
+    "recall_at_5": 0.95,
+    "mrr": 0.7708333333333333,
+    "mean_rank": 1.7,
+    "median_rank": 1.0,
+    "matched_cosine_mean": 0.17742998129569312,
+    "best_matched_cosine_mean": 0.17742998129569312,
+    "unmatched_cosine_mean": 0.07251332883172912,
+    "matched_cosine_p10": 0.11716062024588327,
+    "matched_cosine_p50": 0.15923851997671098,
+    "unmatched_cosine_p90": 0.13127291235960362,
+    "gap": 0.104916652463964,
+    "format": "raw"
+  },
+  "shuffle_control": {
+    "trials": 30,
+    "recall_at_1_mean": 0.075,
+    "chance_recall_at_1": 0.05
+  },
+  "matryoshka": [
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.8,
+      "recall_at_5": 0.95,
+      "mrr": 0.8738095238095237,
+      "mean_rank": 1.5,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.22967292465043534,
+      "best_matched_cosine_mean": 0.22967292465043534,
+      "unmatched_cosine_mean": 0.05436519170958013,
+      "matched_cosine_p10": 0.16992144751829963,
+      "matched_cosine_p50": 0.2375761674962244,
+      "unmatched_cosine_p90": 0.12893698834872688,
+      "gap": 0.17530773294085522,
+      "format": "raw@1024",
+      "dim": 1024
+    },
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.75,
+      "recall_at_5": 0.95,
+      "mrr": 0.8388888888888889,
+      "mean_rank": 1.7,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.2334880840469574,
+      "best_matched_cosine_mean": 0.2334880840469574,
+      "unmatched_cosine_mean": 0.06326239290273372,
+      "matched_cosine_p10": 0.1787804295881362,
+      "matched_cosine_p50": 0.23839613591738776,
+      "unmatched_cosine_p90": 0.1453334065027687,
+      "gap": 0.17022569114422367,
+      "format": "raw@768",
+      "dim": 768
+    },
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.75,
+      "recall_at_5": 1.0,
+      "mrr": 0.86,
+      "mean_rank": 1.4,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.22753946571527509,
+      "best_matched_cosine_mean": 0.22753946571527509,
+      "unmatched_cosine_mean": 0.0011636343699313238,
+      "matched_cosine_p10": 0.1493315934780599,
+      "matched_cosine_p50": 0.2305761215616871,
+      "unmatched_cosine_p90": 0.10821072764621478,
+      "gap": 0.22637583134534375,
+      "format": "raw@512",
+      "dim": 512
+    },
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.7,
+      "recall_at_5": 1.0,
+      "mrr": 0.8291666666666666,
+      "mean_rank": 1.45,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.2228806879241755,
+      "best_matched_cosine_mean": 0.2228806879241755,
+      "unmatched_cosine_mean": -0.008155654494481603,
+      "matched_cosine_p10": 0.12738866309687236,
+      "matched_cosine_p50": 0.22903229775339318,
+      "unmatched_cosine_p90": 0.12518336745152647,
+      "gap": 0.23103634241865711,
+      "format": "raw@256",
+      "dim": 256
+    },
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.6,
+      "recall_at_5": 0.95,
+      "mrr": 0.7171428571428572,
+      "mean_rank": 2.15,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.22268700379314202,
+      "best_matched_cosine_mean": 0.22268700379314202,
+      "unmatched_cosine_mean": -0.010857772178167855,
+      "matched_cosine_p10": 0.08551266446188047,
+      "matched_cosine_p50": 0.256345181040442,
+      "unmatched_cosine_p90": 0.1463955157046162,
+      "gap": 0.23354477597130988,
+      "format": "raw@128",
+      "dim": 128
+    },
+    {
+      "n_queries": 20,
+      "n_gallery": 20,
+      "recall_at_1": 0.4,
+      "recall_at_5": 0.85,
+      "mrr": 0.586111111111111,
+      "mean_rank": 3.45,
+      "median_rank": 2.0,
+      "matched_cosine_mean": 0.22395221829588596,
+      "best_matched_cosine_mean": 0.22395221829588596,
+      "unmatched_cosine_mean": -0.013259193997342926,
+      "matched_cosine_p10": 0.11009397300268198,
+      "matched_cosine_p50": 0.25000768587096756,
+      "unmatched_cosine_p90": 0.1886112034169586,
+      "gap": 0.2372114122932289,
+      "format": "raw@64",
+      "dim": 64
+    }
+  ],
+  "examples": [
+    {
+      "video_id": "video7020",
+      "caption": "a woman creating a fondant baby and flower",
+      "duration_seconds": 11.666667,
+      "own_rank": 1,
+      "own_cosine": 0.30018331882453314,
+      "top": [
+        {
+          "rank": 1,
+          "cosine": 0.30018331882453314,
+          "same": true,
+          "caption": "a woman creating a fondant baby and flower"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.08908239071450451,
+          "same": false,
+          "caption": "a video game is played"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.05688078733916692,
+          "same": false,
+          "caption": "in an interview a person in advocating education among the populace"
+        }
+      ]
+    },
+    {
+      "video_id": "video7751",
+      "caption": "two women rare sitting speaking on sites in los angeles",
+      "duration_seconds": 10.666667,
+      "own_rank": 1,
+      "own_cosine": 0.2598863220664273,
+      "top": [
+        {
+          "rank": 1,
+          "cosine": 0.2598863220664273,
+          "same": true,
+          "caption": "two women rare sitting speaking on sites in los angeles"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.13916340565658653,
+          "same": false,
+          "caption": "anchor talking about a shows"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.13009842881662517,
+          "same": false,
+          "caption": "a video game is played"
+        }
+      ]
+    },
+    {
+      "video_id": "video8480",
+      "caption": "impoverished children are eating and a man is talking",
+      "duration_seconds": 14.666667,
+      "own_rank": 1,
+      "own_cosine": 0.3098623061558142,
+      "top": [
+        {
+          "rank": 1,
+          "cosine": 0.3098623061558142,
+          "same": true,
+          "caption": "impoverished children are eating and a man is talking"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.2206132632608783,
+          "same": false,
+          "caption": "in an interview a person in advocating education among the populace"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.16541605438177137,
+          "same": false,
+          "caption": "a man is giving a speech"
+        }
+      ]
+    },
+    {
+      "video_id": "video9233",
+      "caption": "a man is giving a speech",
+      "duration_seconds": 25.666667,
+      "own_rank": 1,
+      "own_cosine": 0.17117074056137105,
+      "top": [
+        {
+          "rank": 1,
+          "cosine": 0.17117074056137105,
+          "same": true,
+          "caption": "a man is giving a speech"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.1428931201715989,
+          "same": false,
+          "caption": "in an interview a person in advocating education among the populace"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.11592391363490959,
+          "same": false,
+          "caption": "this is a vine sports compilation"
+        }
+      ]
+    }
+  ],
+  "elapsed_seconds": 65.9861362921074
+}

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Cross-modal alignment of EmbeddingGemma 2 on MSR-VTT clips.
+"""Cross-modal alignment of a local embedding server on MSR-VTT clips.
 
 Captions come from the pinned 1k test JSON. Clip bytes come from the pinned
 MSRVTT_Videos.zip via HTTP range requests, so a run does not download the
 2.2 GB archive. Selection is an even stride over video id order.
 
-This server's physical batch is 512 tokens, and a second of video costs a few
-hundred of them. Each clip is time-compressed to one second before embedding,
-which keeps frames from across the original clip inside that budget.
+The EmbeddingGemma 2 server's physical batch is 512 tokens, and a second of
+video costs a few hundred of them. Each clip is time-compressed to one second
+before embedding, which keeps frames from across the original clip inside that
+budget. A profile with ``video_clip="whole"`` sends the original clip instead
+and leaves frame sampling to the server.
 """
 
 from __future__ import annotations
@@ -26,12 +28,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from align import (
-    TEXT_FORMATS,
     evaluate,
     mean,
     truncate,
 )
 from client import USER_AGENT, Client, EmbedError, image_input, video_input
+from models import add_model_arguments, get_profile, truncation_widths
 
 ROOT = Path(__file__).resolve().parent
 REPO = "friedrichor/MSR-VTT"
@@ -202,18 +204,31 @@ def public_metrics(name: str, metrics: dict) -> dict:
 
 
 def render(report: dict) -> str:
+    profile = get_profile(report.get("profile"))
+    adjective = profile.primary_adjective
+    if profile.video_clip == "compressed":
+        prepared_as = f"time-compressed to {TARGET_SECONDS:.1f}s"
+        clip_note = (
+            "Each original clip is sped up so the whole action fits in one second. "
+            f"Mean embed size was {report['sample']['mean_video_tokens']:.0f} tokens "
+            f"(server physical batch is {profile.physical_batch_tokens})."
+        )
+    else:
+        frames = report["server"].get("video_frames")
+        sampled = f"{frames} evenly spaced frames" if frames else "frames"
+        prepared_as = "sent whole"
+        clip_note = (
+            f"Each original clip is sent as it is and the server samples {sampled} from it. "
+            f"Mean embed size was {report['sample']['mean_video_tokens']:.0f} pooled vision tokens."
+        )
     lines = [
-        "EmbeddingGemma 2 video alignment (MSR-VTT 1k test)",
+        f"{profile.title} video alignment (MSR-VTT 1k test)",
         f"server: {report['server']['base']}  model: {report['server']['model']}",
         (
             f"sample: {report['sample']['n_videos']} clips, revision {REVISION}, "
-            f"time-compressed to {TARGET_SECONDS:.1f}s, embedding dim {report['sample']['dim']}"
+            f"{prepared_as}, embedding dim {report['sample']['dim']}"
         ),
-        (
-            "Each original clip is sped up so the whole action fits in one second. "
-            f"Mean embed size was {report['sample']['mean_video_tokens']:.0f} tokens "
-            f"(server physical batch is 512)."
-        ),
+        clip_note,
         "",
         "Text-to-video. Chance R@1 is 1/N.",
         f"{'format':<22} {'R@1':>7} {'R@5':>7} {'MRR':>7} {'med rank':>9} {'own cos':>8} {'other cos':>10} {'gap':>7}",
@@ -238,7 +253,7 @@ def render(report: dict) -> str:
     frame = report["middle_frame_text_to_image"]
     lines.append("")
     lines.append(
-        f"Middle-frame still, search-query text-to-image: R@1 {frame['recall_at_1']:.3f}  "
+        f"Middle-frame still, {adjective} text-to-image: R@1 {frame['recall_at_1']:.3f}  "
         f"MRR {frame['mrr']:.3f}  gap {frame['gap']:.3f}"
     )
     control = report["shuffle_control"]
@@ -247,12 +262,12 @@ def render(report: dict) -> str:
         f"{control['recall_at_1_mean']:.3f}, chance {control['chance_recall_at_1']:.3f}."
     )
     lines.append("")
-    lines.append("Matryoshka truncation, search-query text-to-video:")
+    lines.append(f"{profile.truncation_label}, {adjective} text-to-video:")
     lines.append(f"{'dim':>6} {'R@1':>7} {'MRR':>7} {'gap':>7}")
     for row in report["matryoshka"]:
         lines.append(f"{row['dim']:6d} {row['recall_at_1']:7.3f} {row['mrr']:7.3f} {row['gap']:7.3f}")
     lines.append("")
-    lines.append("Nearest captions for a few clips (search-query text):")
+    lines.append(f"Nearest captions for a few clips ({adjective} text):")
     for example in report["examples"]:
         lines.append(
             f"- {example['video_id']}  own rank {example['own_rank']}  "
@@ -272,15 +287,20 @@ def embed_one(client: Client, item: dict) -> tuple[list[float], dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", default="http://127.0.0.1:9931")
+    add_model_arguments(parser)
     parser.add_argument("--n", type=int, default=20, help="number of test clips")
     parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
+    profile = get_profile(args.model)
+    args.base = args.base or profile.base
+    primary = profile.primary_format
+    whole = profile.video_clip == "whole"
 
     client = Client(args.base, timeout=180)
     try:
         client.health()
         model_id = client.models()["data"][0]["id"]
+        shim = client.props().get("shim") or {}
     except (EmbedError, OSError, TimeoutError) as exc:
         print(f"embedding server not reachable at {args.base}: {exc}", file=sys.stderr)
         return 1
@@ -311,13 +331,17 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(fetch, selected))
 
-    print("time-compressing clips and grabbing a middle frame", file=sys.stderr)
+    print("preparing clips and grabbing a middle frame", file=sys.stderr)
     prepared = []
     for row in selected:
         src = raw_dir / row["video"]
-        clip = clip_dir / row["video"]
         frame = frame_dir / f"{Path(row['video']).stem}.jpg"
-        duration = time_compress(src, clip, TARGET_SECONDS)
+        if whole:
+            clip = src
+            duration = probe_duration(src)
+        else:
+            clip = clip_dir / row["video"]
+            duration = time_compress(src, clip, TARGET_SECONDS)
         middle_frame(src, frame, duration)
         prepared.append(
             {
@@ -349,23 +373,23 @@ def main() -> int:
     relevant = [{index} for index in range(len(prepared))]
     print("embedding captions", file=sys.stderr)
     text_by_format = {}
-    for name, formatter in TEXT_FORMATS:
+    for name, formatter in profile.text_formats:
         text_by_format[name] = client.embed_texts([formatter(record["text"]) for record in records], batch=16)
 
     text_to_video = []
     video_to_text = []
     search_metrics = None
-    for name, _formatter in TEXT_FORMATS:
+    for name, _formatter in profile.text_formats:
         text_vecs = text_by_format[name]
         to_video = evaluate(text_vecs, video_vecs, relevant)
         to_text = evaluate(video_vecs, text_vecs, relevant)
         text_to_video.append(public_metrics(name, to_video))
         video_to_text.append(public_metrics(name, to_text))
-        if name == "search_query":
+        if name == primary:
             search_metrics = to_video
     assert search_metrics is not None
 
-    frame_metrics = evaluate(text_by_format["search_query"], frame_vecs, relevant)
+    frame_metrics = evaluate(text_by_format[primary], frame_vecs, relevant)
 
     rng = random.Random(0)
     shuffle_scores = []
@@ -373,23 +397,21 @@ def main() -> int:
         permutation = list(range(len(prepared)))
         rng.shuffle(permutation)
         shuffled = [{permutation[index]} for index in range(len(prepared))]
-        shuffle_scores.append(evaluate(text_by_format["search_query"], video_vecs, shuffled)["recall_at_1"])
+        shuffle_scores.append(evaluate(text_by_format[primary], video_vecs, shuffled)["recall_at_1"])
 
     dim = len(video_vecs[0])
     matryoshka = []
-    for width in (768, 512, 256, 128, 64):
-        if width > dim:
-            continue
+    for width in truncation_widths(dim):
         metrics = evaluate(
-            truncate(text_by_format["search_query"], width),
+            truncate(text_by_format[primary], width),
             truncate(video_vecs, width),
             relevant,
         )
-        matryoshka.append(public_metrics(f"search_query@{width}", metrics) | {"dim": width})
+        matryoshka.append(public_metrics(f"{primary}@{width}", metrics) | {"dim": width})
 
     examples = []
     step = max(1, len(prepared) // 4)
-    text_vecs = text_by_format["search_query"]
+    text_vecs = text_by_format[primary]
     for index in range(0, len(prepared), step):
         if len(examples) >= 4:
             break
@@ -415,14 +437,15 @@ def main() -> int:
         )
 
     report = {
-        "server": {"base": args.base, "model": model_id},
+        "profile": profile.key,
+        "server": {"base": args.base, "model": model_id, "video_frames": shim.get("video_frames")},
         "source": {
             "repo": REPO,
             "revision": REVISION,
             "captions": CAPTION_NAME,
             "zip": ZIP_NAME,
             "zip_member_prefix": "video/",
-            "time_compress_seconds": TARGET_SECONDS,
+            "time_compress_seconds": None if whole else TARGET_SECONDS,
         },
         "sample": {
             "n_videos": len(prepared),
@@ -435,7 +458,7 @@ def main() -> int:
         },
         "text_to_video": text_to_video,
         "video_to_text": video_to_text,
-        "middle_frame_text_to_image": public_metrics("search_query", frame_metrics),
+        "middle_frame_text_to_image": public_metrics(primary, frame_metrics),
         "shuffle_control": {
             "trials": len(shuffle_scores),
             "recall_at_1_mean": mean(shuffle_scores),
@@ -445,7 +468,7 @@ def main() -> int:
         "examples": examples,
         "elapsed_seconds": time.perf_counter() - started,
     }
-    out = ROOT / "results"
+    out = profile.results
     out.mkdir(parents=True, exist_ok=True)
     text = render(report)
     (out / "video_alignment.txt").write_text(text)

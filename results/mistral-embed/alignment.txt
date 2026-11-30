@@ -1,0 +1,62 @@
+Mistral Multimodal Embed 1B cross-modal alignment
+server: http://127.0.0.1:9932  model: Mistral-Multimodal-Embed-1B-Q8_0
+sample: 40 Flickr30k images, 200 captions, embedding dim 1024, splits {'train': 35, 'val': 2, 'test': 3}
+Gallery is a few dozen photos, so recall is an easy probe. The cosine gap is the part that would still matter in a larger pool.
+Images and captions are embedded as they are. The model card defines no task prefixes.
+
+Text-to-image: each caption retrieves from the image pool (chance R@1 = 1/N).
+format                     R@1     R@5     MRR  med rank  best cos  other cos     gap
+raw                      0.990   1.000   0.994       1.0     0.252      0.015   0.238
+
+Image-to-text: each image retrieves from the caption pool. A hit is any caption of that image.
+format                     R@1     R@5     MRR  med rank  best cos  other cos     gap
+raw                      1.000   1.000   1.000       1.0     0.288      0.015   0.274
+
+Shuffle control: mean R@1 over 30 random label permutations is 0.023, chance 0.025.
+Raw-caption cosines barely overlap: matched p10 0.203, unmatched p90 0.084.
+
+First-N-dimension truncation (the model card claims no Matryoshka training) of the raw-caption text-to-image setup, re-normalized:
+   dim     R@1     MRR     gap
+  1024   0.990   0.994   0.238
+   768   0.970   0.984   0.239
+   512   0.975   0.985   0.256
+   256   0.935   0.957   0.237
+   128   0.815   0.881   0.273
+    64   0.515   0.655   0.250
+
+Raw-caption text-to-image by caption position (0 is the first Flickr caption):
+  position 0: n= 40  R@1 1.000  mean rank 1.0
+  position 1: n= 40  R@1 1.000  mean rank 1.0
+  position 2: n= 40  R@1 1.000  mean rank 1.0
+  position 3: n= 40  R@1 0.975  mean rank 1.0
+  position 4: n= 40  R@1 0.975  mean rank 1.1
+
+Nearest captions for a few images (raw-caption text):
+- 1000092795.jpg [train]  best own caption rank 1  cos 0.265
+    own: Two young guys with shaggy hair look at their hands while hanging out in the yard.
+    #1 0.265 (same) Two young guys with shaggy hair look at their hands while hanging out in the yard.
+    #2 0.217 (same) Two young, White males are outside near many bushes.
+    #3 0.195 (same) Two men in green shirts are standing in a yard.
+- 2500028059.jpg [train]  best own caption rank 1  cos 0.271
+    own: A man with a red and black striped sweater and dirty blond-hair jumping high, over a ramp with hearts and lips on it.
+    #1 0.271 (same) A man with a red and black striped sweater and dirty blond-hair jumping high, over a ramp with hearts and lips on it.
+    #2 0.257 (same) A guy in gray pants and a black and red jacket skateboarding on a colorful ramp.
+    #3 0.256 (same) A man jumping off a ramp on a skateboard in a crowded park.
+- 3283784058.jpg [train]  best own caption rank 1  cos 0.263
+    own: A silhouetted figure stands at the top of a snow-covered peak at the end of some tracks.
+    #1 0.263 (same) A silhouetted figure stands at the top of a snow-covered peak at the end of some tracks.
+    #2 0.262 (same) A hiker is standing at the top of a snow covered peak looking at the beautiful view.
+    #3 0.258 (same) A man is standing on top of a snowy hill with his foot tracks behind him.
+- 4328463789.jpg [train]  best own caption rank 1  cos 0.320
+    own: There is an Asian man sleeping in a cardboard box that has Connie written on it in green lettering.
+    #1 0.320 (same) There is an Asian man sleeping in a cardboard box that has Connie written on it in green lettering.
+    #2 0.294 (same) An Asian man laying in an empty cardboard box.
+    #3 0.285 (same) A young man is sleeping under a large piece of cardboard.
+- 4950994410.jpg [train]  best own caption rank 1  cos 0.314
+    own: A group of people on a cliff one with no shirt and khaki shorts, one in a black ball cap, white shirt and black shorts and another in a striped shirt, black shorts holding a video camera.
+    #1 0.314 (same) A group of people on a cliff one with no shirt and khaki shorts, one in a black ball cap, white shirt and black shorts and another in a striped shirt, black shorts holding a video camera.
+    #2 0.281 (same) Men are filming people by a mountainside.
+    #3 0.279 (same) A group of men and women hanging out on a cliff and recording scenery.
+
+Color sanity: red-image vs 'a solid red square' 0.243, vs 'a blue ocean wave' 0.109, red-image vs blue-image 0.930.
+Duplicate image cosine (same jpeg embedded twice): 1.000.

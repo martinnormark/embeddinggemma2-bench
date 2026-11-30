@@ -1,0 +1,68 @@
+Mistral Multimodal Embed 1B local throughput
+CPU: Apple M1 (8 threads), RAM 16.0 GiB
+GPU: Apple M1 via Metal, memory shared with the system
+Server pid 9944, build clipstral-shim torch-2.9.1 mps, slots 1, weights Q8_0 (1321 MB GGUF)
+Returned vectors are 1024-d and L2-normalized.
+Served by serve_clipstral.py (PyTorch on mps), not llama.cpp: GGUF blocks decoded to FP32 at load. Photos are resized to 448px on the longer side, so every photo size below costs the same. A clip is 16 frames at 224px, or every frame if it has fewer.
+This server has no per-request token limit. Requests beyond its slots wait in line. Media token counts are pooled vision tokens, one per 28x28 pixels, per frame for video.
+
+Text, one string per request:
+  short               5 tok       9.10 emb/s  p50   106.1 ms  p95   144.9 ms  tok/s      46
+  medium            114 tok       6.84 emb/s  p50   146.3 ms  p95   154.2 ms  tok/s     780
+  long              450 tok       1.72 emb/s  p50   549.6 ms  p95   784.8 ms  tok/s     772
+
+Text, several strings in one request:
+  short query      batch 1      5 tok each      14.81 emb/s  p50    67.2 ms  p95    68.9 ms  tok/s      74
+  short query      batch 8      5 tok each      89.53 emb/s  p50    89.3 ms  p95    91.4 ms  tok/s     448
+  short query      batch 32     5 tok each     144.35 emb/s  p50   218.4 ms  p95   233.8 ms  tok/s     722
+  short query      batch 64     5 tok each     178.33 emb/s  p50   357.8 ms  p95   364.5 ms  tok/s     892
+  short query      batch 96     5 tok each     169.15 emb/s  p50   568.0 ms  p95   580.1 ms  tok/s     846
+  medium doc       batch 1    114 tok each       7.02 emb/s  p50   142.2 ms  p95   151.3 ms  tok/s     800
+  medium doc       batch 2    114 tok each       8.00 emb/s  p50   249.5 ms  p95   259.7 ms  tok/s     912
+  medium doc       batch 4    114 tok each       7.31 emb/s  p50   528.3 ms  p95   635.4 ms  tok/s     833
+
+Text, medium document, concurrent single-string requests:
+  workers 1      7.17 emb/s  p50   138.6 ms  p95   145.0 ms  tok/s     817
+  workers 2      7.42 emb/s  p50   266.3 ms  p95   275.0 ms  tok/s     846
+  workers 4      7.05 emb/s  p50   573.2 ms  p95   578.7 ms  tok/s     803
+  workers 8      6.83 emb/s  p50  1165.2 ms  p95  1177.0 ms  tok/s     779
+
+Images, one photo per request:
+  64px           1.6 KiB   176 tok       1.79 img/s  p50   557.2 ms  p95   574.5 ms  tok/s     315
+  256px         19.7 KiB   176 tok       1.80 img/s  p50   556.2 ms  p95   566.9 ms  tok/s     316
+  512px         69.3 KiB   176 tok       1.79 img/s  p50   558.1 ms  p95   560.6 ms  tok/s     315
+  1024px       183.1 KiB   176 tok       1.76 img/s  p50   569.2 ms  p95   582.0 ms  tok/s     310
+  native        61.7 KiB   176 tok       1.77 img/s  p50   565.7 ms  p95   570.5 ms  tok/s     311
+
+Images, several copies of the native photo in one request:
+  batch 1       1.54 img/s  p50   627.7 ms  p95   761.2 ms  tok/s     270
+  batch 2       1.64 img/s  p50  1223.0 ms  p95  1259.4 ms  tok/s     289
+  batch 4       1.55 img/s  p50  2634.1 ms  p95  2756.1 ms  tok/s     273
+  batch 6       1.70 img/s  p50  3518.4 ms  p95  3755.5 ms  tok/s     299
+
+Images, concurrent single-photo requests (native jpeg):
+  workers 1      1.69 img/s  p50   587.0 ms  p95   643.4 ms  tok/s     297
+  workers 2      1.40 img/s  p50  1463.5 ms  p95  1503.1 ms  tok/s     246
+  workers 4      1.63 img/s  p50  2337.5 ms  p95  2688.2 ms  tok/s     287
+  workers 8      1.70 img/s  p50  4559.4 ms  p95  4852.7 ms  tok/s     300
+
+Video, one clip per request. Timed rows are time-compressed MSR-VTT footage, 'whole' is the original clip:
+  0.50s      0.50s   192 tok       1.74 clip/s  p50   574.2 ms  p95   576.4 ms  tok/s     335
+  1.00s      1.00s   384 tok       0.88 clip/s  p50  1135.2 ms  p95  1196.1 ms  tok/s     337
+  1.25s      1.25s   480 tok       0.70 clip/s  p50  1425.2 ms  p95  1429.9 ms  tok/s     337
+  whole      11.67s   768 tok       0.44 clip/s  p50  2267.6 ms  p95  2288.2 ms  tok/s     338
+  still              208 tok       1.43 img/s  p50   687.4 ms  p95   761.4 ms  tok/s     297
+
+Video, concurrent single-clip requests (whole clips):
+  workers 1      0.45 clip/s  p50  2229.0 ms  p95  2257.1 ms  tok/s     344
+  workers 2      0.43 clip/s  p50  4528.5 ms  p95  4839.7 ms  tok/s     328
+  workers 4      0.42 clip/s  p50  9190.9 ms  p95  9679.5 ms  tok/s     325
+  workers 8      0.42 clip/s  p50 17508.7 ms  p95 20085.7 ms  tok/s     319
+
+Sustained (~20s), best practical batches:
+  short query x96          109.23 emb/s  p50   906.7 ms  p95  1106.2 ms  tok/s     546
+  medium doc x4              8.46 emb/s  p50   466.1 ms  p95   533.0 ms  tok/s     965
+  native jpeg x6             1.59 img/s  p50  3853.1 ms  p95  4113.9 ms  tok/s     280
+  video whole x1             0.41 clip/s  p50  2312.1 ms  p95  2923.4 ms  tok/s     318
+
+At the sustained rates, 10,000 photos would take about 1.75 h and 10,000 whole clips about 6.71 h. 100,000 short queries would take about 15.3 min, and 100,000 medium documents about 196.9 min. That pace is from a short run, so a long indexing job can still slow down if the machine heats up.

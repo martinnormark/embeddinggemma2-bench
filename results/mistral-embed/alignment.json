@@ -1,0 +1,393 @@
+{
+  "profile": "mistral-embed",
+  "server": {
+    "base": "http://127.0.0.1:9932",
+    "model": "Mistral-Multimodal-Embed-1B-Q8_0"
+  },
+  "sample": {
+    "dataset": "nlphuji/flickr30k",
+    "n_images": 40,
+    "n_captions": 200,
+    "dim": 1024,
+    "splits": {
+      "train": 35,
+      "val": 2,
+      "test": 3
+    },
+    "image_embed_seconds": 22.05785712506622,
+    "text_embed_seconds": 7.1104536252096295,
+    "images_per_second": 1.8134127795462323,
+    "captions_per_second": 28.127600648559692
+  },
+  "text_to_image": [
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.99,
+      "recall_at_5": 1.0,
+      "mrr": 0.99375,
+      "mean_rank": 1.02,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.2523979122816392,
+      "best_matched_cosine_mean": 0.2523979122816392,
+      "unmatched_cosine_mean": 0.014596696637135085,
+      "matched_cosine_p10": 0.20267973922787405,
+      "matched_cosine_p50": 0.256218270298381,
+      "unmatched_cosine_p90": 0.08438642152840484,
+      "gap": 0.23780121564450413,
+      "format": "raw"
+    }
+  ],
+  "image_to_text": [
+    {
+      "n_queries": 40,
+      "n_gallery": 200,
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 1.0,
+      "mean_rank": 1.0,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.2523979122816392,
+      "best_matched_cosine_mean": 0.288106867932779,
+      "unmatched_cosine_mean": 0.014596696637135085,
+      "matched_cosine_p10": 0.20267973922787405,
+      "matched_cosine_p50": 0.256218270298381,
+      "unmatched_cosine_p90": 0.08438642152840484,
+      "gap": 0.2735101712956439,
+      "format": "raw"
+    }
+  ],
+  "shuffle_control": {
+    "trials": 30,
+    "recall_at_1_mean": 0.023000000000000003,
+    "recall_at_1_min": 0.0,
+    "recall_at_1_max": 0.1,
+    "chance_recall_at_1": 0.025
+  },
+  "matryoshka": [
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.99,
+      "recall_at_5": 1.0,
+      "mrr": 0.99375,
+      "mean_rank": 1.02,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.25239791216459606,
+      "best_matched_cosine_mean": 0.25239791216459606,
+      "unmatched_cosine_mean": 0.014596696801044218,
+      "matched_cosine_p10": 0.20267974604185185,
+      "matched_cosine_p50": 0.25621827697801336,
+      "unmatched_cosine_p90": 0.08438641974459998,
+      "gap": 0.23780121536355184,
+      "format": "raw@1024",
+      "dim": 1024
+    },
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.97,
+      "recall_at_5": 1.0,
+      "mrr": 0.98375,
+      "mean_rank": 1.04,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.24136600060791166,
+      "best_matched_cosine_mean": 0.24136600060791166,
+      "unmatched_cosine_mean": 0.0023541953477156,
+      "matched_cosine_p10": 0.1878845563253222,
+      "matched_cosine_p50": 0.24510845557414748,
+      "unmatched_cosine_p90": 0.07896643961871408,
+      "gap": 0.23901180526019605,
+      "format": "raw@768",
+      "dim": 768
+    },
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.975,
+      "recall_at_5": 1.0,
+      "mrr": 0.985,
+      "mean_rank": 1.045,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.2404180028727176,
+      "best_matched_cosine_mean": 0.2404180028727176,
+      "unmatched_cosine_mean": -0.015526409071387479,
+      "matched_cosine_p10": 0.17715270056578597,
+      "matched_cosine_p50": 0.24417069699848717,
+      "unmatched_cosine_p90": 0.07195568974400762,
+      "gap": 0.2559444119441051,
+      "format": "raw@512",
+      "dim": 512
+    },
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.935,
+      "recall_at_5": 0.985,
+      "mrr": 0.9567708333333332,
+      "mean_rank": 1.22,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.20260277725822845,
+      "best_matched_cosine_mean": 0.20260277725822845,
+      "unmatched_cosine_mean": -0.034483712173947884,
+      "matched_cosine_p10": 0.1029680075766033,
+      "matched_cosine_p50": 0.2115465333037777,
+      "unmatched_cosine_p90": 0.07080070591893715,
+      "gap": 0.23708648943217633,
+      "format": "raw@256",
+      "dim": 256
+    },
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.815,
+      "recall_at_5": 0.975,
+      "mrr": 0.8810674603174603,
+      "mean_rank": 1.44,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.2987227930856288,
+      "best_matched_cosine_mean": 0.2987227930856288,
+      "unmatched_cosine_mean": 0.02602364089394041,
+      "matched_cosine_p10": 0.17602592978834156,
+      "matched_cosine_p50": 0.312197643266253,
+      "unmatched_cosine_p90": 0.1678641746030689,
+      "gap": 0.2726991521916884,
+      "format": "raw@128",
+      "dim": 128
+    },
+    {
+      "n_queries": 200,
+      "n_gallery": 40,
+      "recall_at_1": 0.515,
+      "recall_at_5": 0.84,
+      "mrr": 0.6551143529672941,
+      "mean_rank": 3.35,
+      "median_rank": 1.0,
+      "matched_cosine_mean": 0.27173700126194844,
+      "best_matched_cosine_mean": 0.27173700126194844,
+      "unmatched_cosine_mean": 0.021541584299920414,
+      "matched_cosine_p10": 0.08697451584643792,
+      "matched_cosine_p50": 0.2848348835067936,
+      "unmatched_cosine_p90": 0.22305836235893445,
+      "gap": 0.250195416962028,
+      "format": "raw@64",
+      "dim": 64
+    }
+  ],
+  "by_caption_position": {
+    "0": {
+      "n": 40,
+      "recall_at_1": 1.0,
+      "mean_rank": 1.0
+    },
+    "1": {
+      "n": 40,
+      "recall_at_1": 1.0,
+      "mean_rank": 1.0
+    },
+    "2": {
+      "n": 40,
+      "recall_at_1": 1.0,
+      "mean_rank": 1.0
+    },
+    "3": {
+      "n": 40,
+      "recall_at_1": 0.975,
+      "mean_rank": 1.025
+    },
+    "4": {
+      "n": 40,
+      "recall_at_1": 0.975,
+      "mean_rank": 1.075
+    }
+  },
+  "examples": [
+    {
+      "filename": "1000092795.jpg",
+      "split": "train",
+      "own_captions": [
+        "Two young guys with shaggy hair look at their hands while hanging out in the yard.",
+        "Two young, White males are outside near many bushes.",
+        "Two men in green shirts are standing in a yard.",
+        "A man in a blue shirt standing in a garden.",
+        "Two friends enjoy time spent together."
+      ],
+      "best_own_rank": 1,
+      "best_own_cosine": 0.26523952425144887,
+      "top_captions": [
+        {
+          "rank": 1,
+          "cosine": 0.26523952425144887,
+          "same_image": true,
+          "caption": "Two young guys with shaggy hair look at their hands while hanging out in the yard.",
+          "filename": "1000092795.jpg"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.21676113200798647,
+          "same_image": true,
+          "caption": "Two young, White males are outside near many bushes.",
+          "filename": "1000092795.jpg"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.1947740745333597,
+          "same_image": true,
+          "caption": "Two men in green shirts are standing in a yard.",
+          "filename": "1000092795.jpg"
+        }
+      ]
+    },
+    {
+      "filename": "2500028059.jpg",
+      "split": "train",
+      "own_captions": [
+        "A man with a red and black striped sweater and dirty blond-hair jumping high, over a ramp with hearts and lips on it.",
+        "A guy in gray pants and a black and red jacket skateboarding on a colorful ramp.",
+        "A man in midair had just skated off a ramp with others watching him.",
+        "A man jumping off a ramp on a skateboard in a crowded park.",
+        "A guy going off a ramp on a skateboard."
+      ],
+      "best_own_rank": 1,
+      "best_own_cosine": 0.27148596031885924,
+      "top_captions": [
+        {
+          "rank": 1,
+          "cosine": 0.27148596031885924,
+          "same_image": true,
+          "caption": "A man with a red and black striped sweater and dirty blond-hair jumping high, over a ramp with hearts and lips on it.",
+          "filename": "2500028059.jpg"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.2574733955483288,
+          "same_image": true,
+          "caption": "A guy in gray pants and a black and red jacket skateboarding on a colorful ramp.",
+          "filename": "2500028059.jpg"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.25627176379029787,
+          "same_image": true,
+          "caption": "A man jumping off a ramp on a skateboard in a crowded park.",
+          "filename": "2500028059.jpg"
+        }
+      ]
+    },
+    {
+      "filename": "3283784058.jpg",
+      "split": "train",
+      "own_captions": [
+        "A silhouetted figure stands at the top of a snow-covered peak at the end of some tracks.",
+        "A hiker is standing at the top of a snow covered peak looking at the beautiful view.",
+        "A man is standing on top of a snowy hill with his foot tracks behind him.",
+        "A silhouette of a man in the background on a snowy hill.",
+        "A person is standing on top of a snow covered mountain."
+      ],
+      "best_own_rank": 1,
+      "best_own_cosine": 0.26344406484040195,
+      "top_captions": [
+        {
+          "rank": 1,
+          "cosine": 0.26344406484040195,
+          "same_image": true,
+          "caption": "A silhouetted figure stands at the top of a snow-covered peak at the end of some tracks.",
+          "filename": "3283784058.jpg"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.2620567993770339,
+          "same_image": true,
+          "caption": "A hiker is standing at the top of a snow covered peak looking at the beautiful view.",
+          "filename": "3283784058.jpg"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.25844324386503836,
+          "same_image": true,
+          "caption": "A man is standing on top of a snowy hill with his foot tracks behind him.",
+          "filename": "3283784058.jpg"
+        }
+      ]
+    },
+    {
+      "filename": "4328463789.jpg",
+      "split": "train",
+      "own_captions": [
+        "There is an Asian man sleeping in a cardboard box that has Connie written on it in green lettering.",
+        "A young boy is taking a nap underneath a piece of cardboard that reads, \"Connie Facial Tissues.\"",
+        "A young man is sleeping under a large piece of cardboard.",
+        "An Asian man laying in an empty cardboard box.",
+        "A boy is asleep in a cardboard box."
+      ],
+      "best_own_rank": 1,
+      "best_own_cosine": 0.32005341461146747,
+      "top_captions": [
+        {
+          "rank": 1,
+          "cosine": 0.32005341461146747,
+          "same_image": true,
+          "caption": "There is an Asian man sleeping in a cardboard box that has Connie written on it in green lettering.",
+          "filename": "4328463789.jpg"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.2937037781192112,
+          "same_image": true,
+          "caption": "An Asian man laying in an empty cardboard box.",
+          "filename": "4328463789.jpg"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.28460425758655666,
+          "same_image": true,
+          "caption": "A young man is sleeping under a large piece of cardboard.",
+          "filename": "4328463789.jpg"
+        }
+      ]
+    },
+    {
+      "filename": "4950994410.jpg",
+      "split": "train",
+      "own_captions": [
+        "A group of people on a cliff one with no shirt and khaki shorts, one in a black ball cap, white shirt and black shorts and another in a striped shirt, black shorts holding a video camera.",
+        "A group of men, one with camera, are gathered outside and on a mountain.",
+        "A group of men and women hanging out on a cliff and recording scenery.",
+        "A camera crew shooting images on a mountainous landscape.",
+        "Men are filming people by a mountainside."
+      ],
+      "best_own_rank": 1,
+      "best_own_cosine": 0.31440821016972964,
+      "top_captions": [
+        {
+          "rank": 1,
+          "cosine": 0.31440821016972964,
+          "same_image": true,
+          "caption": "A group of people on a cliff one with no shirt and khaki shorts, one in a black ball cap, white shirt and black shorts and another in a striped shirt, black shorts holding a video camera.",
+          "filename": "4950994410.jpg"
+        },
+        {
+          "rank": 2,
+          "cosine": 0.2811017884837062,
+          "same_image": true,
+          "caption": "Men are filming people by a mountainside.",
+          "filename": "4950994410.jpg"
+        },
+        {
+          "rank": 3,
+          "cosine": 0.27928494962046957,
+          "same_image": true,
+          "caption": "A group of men and women hanging out on a cliff and recording scenery.",
+          "filename": "4950994410.jpg"
+        }
+      ]
+    }
+  ],
+  "sanity": {
+    "red_vs_red_text": 0.24342571319851794,
+    "red_vs_ocean_text": 0.10887471196629307,
+    "red_vs_blue_image": 0.9298225532961518,
+    "duplicate_image": 1.0000000807316747
+  },
+  "elapsed_seconds": 44.557747167069465
+}

@@ -8,7 +8,9 @@ python3 video_align.py    # MSR-VTT clips and captions
 python3 bench.py          # text, image, and video throughput
 ```
 
-Run `video_align.py` before `bench.py`. The speed test reuses those clips. `ffmpeg` and `ffprobe` are required. Python stays on the standard library. Downloaded media is in `data/` and is gitignored.
+Run `video_align.py` before `bench.py`. The speed test reuses those clips. `ffmpeg`, `ffprobe`, and ImageMagick (`magick`) are required. The bench scripts stay on the standard library. Downloaded media is in `data/` and is gitignored.
+
+Each script takes `--model`. The default, `embeddinggemma2`, is everything below up to [Mistral Multimodal Embed 1B](#mistral-multimodal-embed-1b), which covers `--model mistral-embed`. Profiles live in [`models.py`](models.py).
 
 ## At a glance
 
@@ -149,3 +151,66 @@ Image rows are an even stride across 31,014 viewer rows, so the sample mixes off
 `--n` changes the count. `--refresh` downloads again. The stride stays fixed.
 
 Requests over 512 tokens return HTTP 500. Photos through 512 px are ~80 tokens, so about six fit in one call. A second of video is a few hundred tokens, so each speed-test clip is time-compressed and sent alone. Audio is dropped.
+
+## Mistral Multimodal Embed 1B
+
+The same three probes on [`AtomicChat/Mistral-Multimodal-Embed-1B-GGUF`](https://huggingface.co/AtomicChat/Mistral-Multimodal-Embed-1B-GGUF) (Clipstral), **Q8_0**. Measured 30 Nov 2026 on a different machine from the figures above: **Apple M1**, **16 GB**, macOS 27. Raw logs: [`results/mistral-embed/`](results/mistral-embed/).
+
+```bash
+uv run serve_clipstral.py                  # serves http://127.0.0.1:9932
+python3 align.py --model mistral-embed
+python3 video_align.py --model mistral-embed
+python3 bench.py --model mistral-embed
+```
+
+### Not llama.cpp
+
+llama.cpp cannot load this file. `llama serve -hf AtomicChat/Mistral-Multimodal-Embed-1B-GGUF:Q8_0 --embedding` stops with `unknown model architecture: 'mistral_contrastive'` on 0.8.0 (b11960), and the architecture was not in llama.cpp `master` on the measurement date. The model card says the same: native llama.cpp inference is unverified.
+
+[`serve_clipstral.py`](serve_clipstral.py) stands in. It is a small HTTP server with the same `/v1/embeddings` request shapes as llama.cpp, so `client.py` talks to it unchanged.
+
+- **Isolation.** `uv run` builds a private environment from the dependency block at the top of the script (Python 3.12, `torch==2.9.1`, `transformers==5.17.0`, `gguf==0.19.0`, the pins from the model card). [`serve_clipstral.py.lock`](serve_clipstral.py.lock) fixes all 62 packages. Nothing is installed into the system Python.
+- **It runs the repository's Python.** The model class and image processor are the `.py` files shipped next to the GGUF, loaded with `trust_remote_code`. The script pins repository commit `8fc43c4c`, whose code was read first: no network, subprocess, or file writes. Read the new code before changing `--revision`.
+- **Weights.** The GGUF's Q8_0 blocks are decoded to FP32 once at startup and run on Metal. The repository's own loader decodes them at every matmul on the CPU. The two agree to cosine 1.000000 on text, image, and video (largest element difference 2e-6).
+- **Inputs.** Text has no task prefix, because the model card defines none. A photo is resized to 448 px on the longer side. A clip is sent whole and the server takes 16 evenly spaced frames at 224 px. Only base64 `data:` URLs are accepted. The server binds to 127.0.0.1 and has one slot.
+- **Memory.** 6 to 8 GB, of which 5 GB is the FP32 weights. `--quant Q4_0`, `Q3_K`, and `Q2_K` download less but decode to the same FP32 size.
+
+### Alignment
+
+Same Flickr30k and MSR-VTT samples as above, so these rows can be read against the EmbeddingGemma 2 tables. Embeddings are 1024-d and unit-length. Cosines sit much lower than EmbeddingGemma 2's (0.25 matched, 0.02 unmatched), which is this model's contrastive scale, not a weaker match. Rankings and the gap are what compare.
+
+| Probe | Mistral Embed 1B, raw text | EmbeddingGemma 2, search prefix | EmbeddingGemma 2, raw text |
+|---|---:|---:|---:|
+| Photos, text → image R@1 | 0.990 | 0.985 | 0.985 |
+| Photos, image → text R@1 | 1.000 | 1.000 | 1.000 |
+| Photos, gap | 0.238 | 0.182 | 0.190 |
+| Video, text → video R@1 | 0.800 | 0.900 | 0.750 |
+| Video, text → video MRR | 0.874 | 0.935 | 0.832 |
+| Video, video → text R@1 | 0.750 | 0.550 | 0.500 |
+| Video, middle frame R@1 | 0.600 | 0.700 | — |
+
+The video gallery is 20 clips, so one clip is 5 points of R@1 and none of the video differences is settled by this sample. The two models also see different video: EmbeddingGemma 2 gets each clip sped up to one second to fit its 512-token batch, and this model gets the original clip. Shuffled-label controls score 2.3% on photos and 7.5% on video.
+
+Keeping the first N dimensions and re-normalizing. The model card does not claim Matryoshka training, and recall falls faster than EmbeddingGemma 2's below 512:
+
+| Dim | Photos R@1 | Photos MRR | Video R@1 | Video MRR |
+|---:|---:|---:|---:|---:|
+| 1024 | 0.990 | 0.994 | 0.800 | 0.874 |
+| 768 | 0.970 | 0.984 | 0.750 | 0.839 |
+| 512 | 0.975 | 0.985 | 0.750 | 0.860 |
+| 256 | 0.935 | 0.957 | 0.700 | 0.829 |
+| 128 | 0.815 | 0.881 | 0.600 | 0.717 |
+| 64 | 0.515 | 0.655 | 0.400 | 0.586 |
+
+### Speed
+
+These are PyTorch-on-Metal numbers from an M1, not llama.cpp numbers, and not comparable with the Ryzen figures above. The machine was also swapping during the run: within it, 96-string requests measured 169/s in the batch sweep and 109/s sustained. Read them as rough.
+
+| Work | Sustained rate | One item, alone | 10,000 items |
+|---|---:|---:|---:|
+| Short queries, 96 per request | 109 /s | 67–106 ms | 1.5 min |
+| Medium paragraphs, 4 per request | 8.5 /s | 142 ms | 20 min |
+| Flickr-size photo, 6 per request | 1.6 /s | 566 ms | 1.75 h |
+| Whole video clip, 16 frames | 0.41 /s | 2.27 s | 6.7 h |
+
+Packing helps short text only: 15/s one at a time, 178/s at 64 per request. Paragraphs, photos, and clips gain nothing from batching or from extra clients, because one request already fills the GPU and the server has one slot. Every photo size costs the same 176 tokens after the resize to 448 px. Video cost follows frame count at about 335 tokens/s: 4 frames 0.57 s, 8 frames 1.14 s, 16 frames 2.27 s.

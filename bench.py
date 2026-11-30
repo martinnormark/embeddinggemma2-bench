@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Throughput envelope for the local EmbeddingGemma 2 llama.cpp server.
+"""Throughput envelope for a local embedding server.
 
 Times text, image, and video embeddings across length, batch size, and
 client concurrency. Reports a short sustained run so the rate is not just
@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import statistics
 import subprocess
 import sys
@@ -21,7 +23,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from client import USER_AGENT, Client, EmbedError, image_input, video_input
-from video_align import time_compress
+from models import add_model_arguments, get_profile
+from video_align import probe_duration, time_compress
 
 ROOT = Path(__file__).resolve().parent
 
@@ -143,11 +146,22 @@ class Sampler:
         }
 
 
+def listener_pid_lsof(port: int) -> int | None:
+    try:
+        output = subprocess.check_output(
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"], text=True, stderr=subprocess.DEVNULL
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+    first = output.split()[0] if output.split() else ""
+    return int(first) if first.isdigit() else None
+
+
 def listener_pid(port: int) -> int | None:
     try:
         output = subprocess.check_output(["ss", "-ltnp"], text=True)
     except (subprocess.CalledProcessError, FileNotFoundError):
-        return None
+        return listener_pid_lsof(port)
     needle = f":{port}"
     for line in output.splitlines():
         if needle not in line or "llama" not in line:
@@ -178,7 +192,32 @@ def process_uses_vulkan(pid: int | None) -> bool:
     return "libvulkan" in text
 
 
+def sysctl(name: str) -> str | None:
+    try:
+        return subprocess.check_output(["sysctl", "-n", name], text=True, stderr=subprocess.DEVNULL).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return None
+
+
+def hardware_macos(pid: int | None) -> dict:
+    mem = sysctl("hw.memsize")
+    chip = sysctl("machdep.cpu.brand_string")
+    return {
+        "platform": "Darwin",
+        "cpu": chip,
+        "logical_cpus": os.cpu_count(),
+        "mem_bytes": int(mem) if mem and mem.isdigit() else None,
+        # Apple Silicon has one integrated GPU that shares system memory.
+        "gpu": {"name": chip if platform.machine() == "arm64" else None, "driver": "Metal"},
+        "llama_pid": pid,
+        "llama_maps_vulkan": False,
+        "temps": {},
+    }
+
+
 def hardware(device: Path | None, pid: int | None) -> dict:
+    if platform.system() == "Darwin":
+        return hardware_macos(pid)
     cpu = None
     for line in Path("/proc/cpuinfo").read_text(errors="replace").splitlines():
         if line.startswith("model name"):
@@ -219,6 +258,7 @@ def server_info(client: Client) -> dict:
     props = client.props()
     meta = models["data"][0].get("meta") or {}
     return {
+        "shim": props.get("shim"),
         "model": models["data"][0]["id"],
         "n_embd_meta": meta.get("n_embd"),
         "n_params": meta.get("n_params"),
@@ -391,40 +431,67 @@ def fmt_rate(stats: dict, unit: str) -> str:
 
 
 def render(report: dict) -> str:
+    profile = get_profile(report.get("profile"))
+    limited = report["physical_batch_tokens"] is not None
+    whole = profile.video_clip == "whole"
     hw = report["hardware"]
     srv = report["server"]
     gpu = hw["gpu"]
     lines = []
-    lines.append("EmbeddingGemma 2 local throughput")
-    lines.append(
-        f"CPU: {hw['cpu']} ({hw['logical_cpus']} threads), "
-        f"RAM {hw['mem_bytes'] / (1024 ** 3):.1f} GiB"
-    )
-    vram = gpu.get("vram_bytes")
-    vram_txt = f", carved VRAM {vram / (1024 ** 3):.1f} GiB" if vram else ""
-    lines.append(f"GPU: {gpu.get('name')} via {gpu.get('driver')} {gpu.get('pci')}{vram_txt}")
-    lines.append(
-        f"Server pid {hw['llama_pid']}, vulkan mapped: {hw['llama_maps_vulkan']}, "
-        f"build {srv.get('build_info')}, slots {srv.get('total_slots')}, "
-        f"weights {srv.get('ftype')} ({(srv.get('gguf_bytes') or 0) / 1e6:.0f} MB text GGUF), "
-        f"ctx {srv.get('n_ctx')}"
-    )
-    lines.append(
-        "Returned vectors are 768-d and L2-normalized. "
-        f"GGUF meta n_embd is {srv.get('n_embd_meta')} (text hidden size, not the embedding width)."
-    )
-    lines.append(
-        f"Physical batch on this server is {report['physical_batch_tokens']} tokens. "
-        "A bigger request returns HTTP 500. Photos up to 512px stay near 80 vision tokens, "
-        "so about six fit in one call. A 1024px photo uses several times as many tokens. "
-        "Extra concurrency uses the parallel slots."
-    )
+    lines.append(f"{profile.title} local throughput")
+    mem_txt = f"{hw['mem_bytes'] / (1024 ** 3):.1f} GiB" if hw.get("mem_bytes") else "unknown"
+    lines.append(f"CPU: {hw['cpu']} ({hw['logical_cpus']} threads), RAM {mem_txt}")
+    if hw.get("platform", "Linux") == "Linux":
+        vram = gpu.get("vram_bytes")
+        vram_txt = f", carved VRAM {vram / (1024 ** 3):.1f} GiB" if vram else ""
+        lines.append(f"GPU: {gpu.get('name')} via {gpu.get('driver')} {gpu.get('pci')}{vram_txt}")
+        lines.append(
+            f"Server pid {hw['llama_pid']}, vulkan mapped: {hw['llama_maps_vulkan']}, "
+            f"build {srv.get('build_info')}, slots {srv.get('total_slots')}, "
+            f"weights {srv.get('ftype')} ({(srv.get('gguf_bytes') or 0) / 1e6:.0f} MB text GGUF), "
+            f"ctx {srv.get('n_ctx')}"
+        )
+    else:
+        lines.append(f"GPU: {gpu.get('name')} via {gpu.get('driver')}, memory shared with the system")
+        lines.append(
+            f"Server pid {hw['llama_pid']}, build {srv.get('build_info')}, slots {srv.get('total_slots')}, "
+            f"weights {srv.get('ftype')} ({(srv.get('gguf_bytes') or 0) / 1e6:.0f} MB GGUF)"
+        )
+    # Reports written before the width was measured are EmbeddingGemma 2 at 768.
+    dim = report.get("embedding_dim", 768)
+    vector_line = f"Returned vectors are {dim}-d and L2-normalized."
+    if srv.get("n_embd_meta") != dim:
+        vector_line += f" GGUF meta n_embd is {srv.get('n_embd_meta')} (text hidden size, not the embedding width)."
+    lines.append(vector_line)
+    shim = srv.get("shim")
+    if shim:
+        lines.append(
+            f"Served by serve_clipstral.py (PyTorch on {shim.get('device')}), not llama.cpp: "
+            f"{shim.get('weights')}. Photos are resized to {shim.get('image_size')}px on the longer side, "
+            f"so every photo size below costs the same. A clip is {shim.get('video_frames')} frames "
+            f"at {shim.get('video_size')}px, or every frame if it has fewer."
+        )
+    if limited:
+        lines.append(
+            f"Physical batch on this server is {report['physical_batch_tokens']} tokens. "
+            "A bigger request returns HTTP 500. Photos up to 512px stay near 80 vision tokens, "
+            "so about six fit in one call. A 1024px photo uses several times as many tokens. "
+            "Extra concurrency uses the parallel slots."
+        )
+    else:
+        lines.append(
+            "This server has no per-request token limit. Requests beyond its slots wait in line. "
+            "Media token counts are pooled vision tokens, one per 28x28 pixels, per frame for video."
+        )
     lines.append("")
     lines.append("Text, one string per request:")
     for row in report["text_lengths"]:
         lines.append(f"  {row['label']:<16} {row['tokens_each']:>4} tok   {fmt_rate(row, 'emb')}")
     lines.append("")
-    lines.append("Text, several strings in one request (kept under the physical batch):")
+    if limited:
+        lines.append("Text, several strings in one request (kept under the physical batch):")
+    else:
+        lines.append("Text, several strings in one request:")
     for row in report["text_batches"]:
         lines.append(
             f"  {row['label']:<16} batch {row['batch']:<3} {row['tokens_each']:>4} tok each   {fmt_rate(row, 'emb')}"
@@ -449,7 +516,13 @@ def render(report: dict) -> str:
     for row in report["image_concurrency"]:
         lines.append(f"  workers {row['workers']:<2} {fmt_rate(row, 'img')}")
     lines.append("")
-    lines.append("Video, one clip per request. Clips are time-compressed MSR-VTT footage:")
+    if whole:
+        lines.append(
+            "Video, one clip per request. Timed rows are time-compressed MSR-VTT footage, "
+            "'whole' is the original clip:"
+        )
+    else:
+        lines.append("Video, one clip per request. Clips are time-compressed MSR-VTT footage:")
     for row in report["video_durations"]:
         lines.append(
             f"  {row['label']:<10} {row.get('output_seconds', 0):4.2f}s  "
@@ -461,7 +534,7 @@ def render(report: dict) -> str:
             f"  {'still':<10} {'':>5}  {still['tokens_each']:>4} tok   {fmt_rate(still, 'img')}"
         )
     lines.append("")
-    lines.append("Video, concurrent single-clip requests (1.0s encodes):")
+    lines.append(f"Video, concurrent single-clip requests ({'whole clips' if whole else '1.0s encodes'}):")
     for row in report["video_concurrency"]:
         lines.append(f"  workers {row['workers']:<2} {fmt_rate(row, 'clip')}")
     lines.append("")
@@ -477,7 +550,7 @@ def render(report: dict) -> str:
     lines.append("")
     lines.append(
         f"At the sustained rates, 10,000 photos would take about {extrap['hours_for_10k_images']:.2f} h "
-        f"and 10,000 one-second clips about {extrap['hours_for_10k_videos']:.2f} h. "
+        f"and 10,000 {'whole' if whole else 'one-second'} clips about {extrap['hours_for_10k_videos']:.2f} h. "
         f"100,000 short queries would take about {extrap['minutes_for_100k_queries']:.1f} min, "
         f"and 100,000 medium documents about {extrap['minutes_for_100k_docs']:.1f} min. "
         "That pace is from a short run, so a long indexing job can still slow down if the machine heats up."
@@ -487,9 +560,11 @@ def render(report: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", default="http://127.0.0.1:9931")
+    add_model_arguments(parser)
     parser.add_argument("--sustain", type=float, default=20.0, help="seconds for each sustained case")
     args = parser.parse_args()
+    profile = get_profile(args.model)
+    args.base = args.base or profile.base
 
     client = Client(args.base, timeout=300.0)
     try:
@@ -516,14 +591,16 @@ def main() -> int:
         sizes[edge] = dest.read_bytes()
     native = source.read_bytes()
 
-    # llama.cpp was started with the default physical batch of 512 tokens.
+    # llama.cpp is started with the default physical batch of 512 tokens.
     # One request must stay under that, across every string or image in the batch.
-    physical_batch_tokens = 512
-    budget = physical_batch_tokens - 32
+    # A profile without a limit gets an unbounded budget.
+    physical_batch_tokens = profile.physical_batch_tokens
+    budget = physical_batch_tokens - 32 if physical_batch_tokens else float("inf")
     sentence = "The quick brown fox jumps over the lazy dog near the river bank."
     short = "a red bicycle"
     medium = " ".join([sentence] * 8)
-    _, short_usage = client.embed([short])
+    short_vectors, short_usage = client.embed([short])
+    embedding_dim = len(short_vectors[0])
     _, medium_usage = client.embed([medium])
     short_tokens = short_usage["prompt_tokens"]
     medium_tokens = medium_usage["prompt_tokens"]
@@ -667,6 +744,27 @@ def main() -> int:
     if 1.0 not in duration_items:
         raise SystemExit("the 1.0s video clip did not fit in the physical batch")
     standard_video = duration_items[1.0]
+    if profile.video_clip == "whole":
+        # The server samples its own frames, so the original clip is the normal input.
+        blob = raw_clips[0].read_bytes()
+        standard_video = video_input(blob)
+
+        def whole_call():
+            return client.embed([standard_video])
+
+        latencies, tokens, wall = repeat_sequential(whole_call, 6)
+        row = latency_stats(latencies, 6, wall, tokens)
+        row.update(
+            {
+                "label": "whole",
+                "output_seconds": probe_duration(raw_clips[0]),
+                "source": raw_clips[0].name,
+                "mp4_bytes": len(blob),
+                "tokens_each": tokens // 6,
+            }
+        )
+        video_durations.append(row)
+        print(f"  video whole clip: {row['units_per_second']:.2f}/s", file=sys.stderr)
 
     frame_path = ROOT / "data" / "msrvtt" / "frames" / f"{raw_clips[0].stem}.jpg"
     video_still = None
@@ -720,15 +818,18 @@ def main() -> int:
 
     video_workers = min(4, slots) if isinstance(slots, int) else 4
     sustained_video = sustain_pool(sustain_video, args.sustain, video_workers, 1, Sampler(device))
-    sustained_video.update({"label": f"video 1.0s x{video_workers}", "unit": "clip"})
+    video_label = "video whole" if profile.video_clip == "whole" else "video 1.0s"
+    sustained_video.update({"label": f"{video_label} x{video_workers}", "unit": "clip"})
 
     image_rate = sustained_images["units_per_second"]
     query_rate = sustained_queries["units_per_second"]
     doc_rate = sustained_docs["units_per_second"]
     video_rate = sustained_video["units_per_second"]
     report = {
+        "profile": profile.key,
         "hardware": hardware(device, pid),
         "server": info,
+        "embedding_dim": embedding_dim,
         "physical_batch_tokens": physical_batch_tokens,
         "native_jpeg_bytes": len(native),
         "text_lengths": text_lengths,
@@ -753,7 +854,7 @@ def main() -> int:
             "minutes_for_100k_docs": 100000 / doc_rate / 60 if doc_rate else None,
         },
     }
-    out = ROOT / "results"
+    out = profile.results
     out.mkdir(parents=True, exist_ok=True)
     text = render(report)
     (out / "bench.txt").write_text(text)
