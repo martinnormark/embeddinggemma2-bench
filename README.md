@@ -10,7 +10,7 @@ python3 bench.py          # text, image, and video throughput
 
 Run `video_align.py` before `bench.py`. The speed test reuses those clips. `ffmpeg`, `ffprobe`, and ImageMagick (`magick`) are required. The bench scripts stay on the standard library. Downloaded media is in `data/` and is gitignored.
 
-Each script takes `--model`. The default, `embeddinggemma2`, is everything below up to [Mistral Multimodal Embed 1B](#mistral-multimodal-embed-1b), which covers `--model mistral-embed`. Profiles live in [`models.py`](models.py).
+Each script takes `--model`. The default, `embeddinggemma2`, is everything below up to [Mistral Multimodal Embed 1B](#mistral-multimodal-embed-1b), which covers `--model mistral-embed` and, on MLX, `--model mistral-embed-mlx`. Profiles live in [`models.py`](models.py).
 
 ## At a glance
 
@@ -214,3 +214,33 @@ These are PyTorch-on-Metal numbers from an M1, not llama.cpp numbers, and not co
 | Whole video clip, 16 frames | 0.41 /s | 2.27 s | 6.7 h |
 
 Packing helps short text only: 15/s one at a time, 178/s at 64 per request. Paragraphs, photos, and clips gain nothing from batching or from extra clients, because one request already fills the GPU and the server has one slot. Every photo size costs the same 176 tokens after the resize to 448 px. Video cost follows frame count at about 335 tokens/s: 4 frames 0.57 s, 8 frames 1.14 s, 16 frames 2.27 s.
+
+### On MLX
+
+The same model through [mlx-vlm](https://github.com/Neywa-Labs/mlx-vlm)'s native port, which shipped in 0.8.2 ([#2859](https://github.com/Neywa-Labs/mlx-vlm/pull/2859)). Measured 1 Dec 2026 on the same M1. Raw logs: [`results/mistral-embed-mlx/`](results/mistral-embed-mlx/).
+
+```bash
+uv run serve_clipstral_mlx.py              # serves http://127.0.0.1:9933
+python3 align.py --model mistral-embed-mlx
+python3 video_align.py --model mistral-embed-mlx
+python3 bench.py --model mistral-embed-mlx
+```
+
+[`serve_clipstral_mlx.py`](serve_clipstral_mlx.py) is a second stand-in server. It calls mlx-vlm's model code through the Python API and keeps the request shapes and input choices of `serve_clipstral.py`: 448 px photos, 16 frames at 224 px, no task prefix. The HTTP layer is copied from that script, so the measured PyTorch script stays as it was.
+
+- **Not mlx-vlm's server.** `mlx_vlm.server` 0.8.2 embedded a string and an image part placed at the top level of an input. It answered HTTP 400 to the `content`-nested image that `client.py` sends and to video in either shape, and it has no `/props`. Video is in mlx-vlm's Python API only.
+- **Isolation.** Python 3.12, `mlx-vlm==0.8.2`, MLX 0.32.5, no PyTorch. [`serve_clipstral_mlx.py.lock`](serve_clipstral_mlx.py.lock) fixes all 71 packages.
+- **No repository Python.** Weights load with `trust_remote_code=False`. The model class is the one inside mlx-vlm.
+- **Weights.** [`nativ-community/Mistral-Multimodal-Embed-1B-8bit`](https://huggingface.co/nativ-community/Mistral-Multimodal-Embed-1B-8bit) at commit `46dbff6e`, 1.75 GB. Only the text tower is 8-bit. Both vision towers and the projections are BF16. The PyTorch run used Q8_0 on every tensor, decoded to FP32, so the two runs do not hold the same numbers. `--quant` selects `bf16`, `6bit`, `5bit`, `4bit`, `mxfp8`, `mxfp4`, or `nvfp4`; only `8bit` was run.
+- **Memory.** 2.7 GB after the full bench, 3.5 GB at peak (`footprint`), against 6 to 8 GB for the PyTorch server. Load took 2.0 s against 8.3 s.
+
+Retrieval results match the PyTorch run on the same samples. Every row of the alignment table above is the same to three decimals: photos 0.990 and 1.000 R@1 with a 0.238 gap, video 0.800 text → video R@1 (MRR 0.874), 0.750 video → text, 0.600 on the middle frame. The cosines in the listed examples differ by less than 0.003, and pooled token counts are identical (176 per photo, 768 per whole clip). Truncated widths move by up to three captions in 200: photos R@1 is 0.970 at 512, 0.830 at 128, and 0.520 at 64. The two servers' vectors were not compared directly. That needs the PyTorch server loaded again (6 to 8 GB), and the machine had 10 of 11 GB of swap in use and under 7 GiB of disk free.
+
+| Work | MLX, sustained | PyTorch, sustained | MLX, one item alone | PyTorch, one item alone |
+|---|---:|---:|---:|---:|
+| Short queries, 96 per request | 160 /s | 109 /s | 17–18 ms | 67–106 ms |
+| Medium paragraphs, 4 per request | 8.6 /s | 8.5 /s | 121–147 ms | 142–146 ms |
+| Flickr-size photo, 6 per request | 2.2 /s | 1.6 /s | 429 ms | 566 ms |
+| Whole video clip, 16 frames | 0.45 /s | 0.41 /s | 1.99 s | 2.27 s |
+
+MLX was ahead on single short queries, photos, and clips, and level on paragraphs. This is not a clean runtime ratio. The runs are a day apart, the weights differ as above, frames are decoded and resized by OpenCV 5.1 here against 4.11 there, and the machine was swapping both times: 10 of 11 GB of swap was in use before the MLX run started. Batching behaves as it does on PyTorch: short text gains (56/s one at a time, 182/s at 64 per request), and photos, clips, and extra clients do not. Video costs about 400 tokens/s: 4 frames 0.48 s, 8 frames 0.96 s, 16 frames 1.99 s.

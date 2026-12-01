@@ -9,7 +9,7 @@ truncation table, the shuffle control, and the examples.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -93,7 +93,16 @@ MISTRAL_EMBED = Profile(
     video_clip="whole",
 )
 
-PROFILES = {profile.key: profile for profile in (EMBEDDINGGEMMA2, MISTRAL_EMBED)}
+# The same model and inputs, served by mlx-vlm's native port instead of PyTorch.
+MISTRAL_EMBED_MLX = replace(
+    MISTRAL_EMBED,
+    key="mistral-embed-mlx",
+    title="Mistral Multimodal Embed 1B (MLX)",
+    base="http://127.0.0.1:9933",
+    results=ROOT / "results" / "mistral-embed-mlx",
+)
+
+PROFILES = {profile.key: profile for profile in (EMBEDDINGGEMMA2, MISTRAL_EMBED, MISTRAL_EMBED_MLX)}
 DEFAULT = EMBEDDINGGEMMA2.key
 
 

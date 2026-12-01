@@ -1,0 +1,46 @@
+Mistral Multimodal Embed 1B (MLX) video alignment (MSR-VTT 1k test)
+server: http://127.0.0.1:9933  model: Mistral-Multimodal-Embed-1B-8bit-mlx
+sample: 20 clips, revision c1af215a96934854f42683c19c51391aaee6f962, sent whole, embedding dim 1024
+Each original clip is sent as it is and the server samples 16 evenly spaced frames from it. Mean embed size was 768 pooled vision tokens.
+
+Text-to-video. Chance R@1 is 1/N.
+format                     R@1     R@5     MRR  med rank  own cos  other cos     gap
+raw                      0.800   0.950   0.874       1.0    0.229      0.054   0.175
+
+Video-to-text, one caption per clip.
+format                     R@1     R@5     MRR  med rank  own cos  other cos     gap
+raw                      0.750   0.950   0.850       1.0    0.229      0.054   0.175
+
+Middle-frame still, raw-caption text-to-image: R@1 0.600  MRR 0.771  gap 0.105
+Shuffle control: mean R@1 over 30 permutations is 0.075, chance 0.050.
+
+First-N-dimension truncation (the model card claims no Matryoshka training), raw-caption text-to-video:
+   dim     R@1     MRR     gap
+  1024   0.800   0.874   0.175
+   768   0.750   0.839   0.170
+   512   0.750   0.860   0.226
+   256   0.700   0.821   0.231
+   128   0.600   0.714   0.234
+    64   0.400   0.586   0.237
+
+Nearest captions for a few clips (raw-caption text):
+- video7020  own rank 1  cos 0.298  original 11.7s
+    own: a woman creating a fondant baby and flower
+    #1 0.298 (same) a woman creating a fondant baby and flower
+    #2 0.088 (other) a video game is played
+    #3 0.057 (other) in an interview a person in advocating education among the populace
+- video7751  own rank 1  cos 0.262  original 10.7s
+    own: two women rare sitting speaking on sites in los angeles
+    #1 0.262 (same) two women rare sitting speaking on sites in los angeles
+    #2 0.139 (other) anchor talking about a shows
+    #3 0.130 (other) a video game is played
+- video8480  own rank 1  cos 0.309  original 14.7s
+    own: impoverished children are eating and a man is talking
+    #1 0.309 (same) impoverished children are eating and a man is talking
+    #2 0.220 (other) in an interview a person in advocating education among the populace
+    #3 0.167 (other) a man is giving a speech
+- video9233  own rank 1  cos 0.170  original 25.7s
+    own: a man is giving a speech
+    #1 0.170 (same) a man is giving a speech
+    #2 0.141 (other) in an interview a person in advocating education among the populace
+    #3 0.116 (other) this is a vine sports compilation

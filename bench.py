@@ -265,6 +265,7 @@ def server_info(client: Client) -> dict:
         "n_ctx": meta.get("n_ctx"),
         "ftype": meta.get("ftype"),
         "gguf_bytes": meta.get("size"),
+        "weights_format": meta.get("format"),
         "modalities": props.get("modalities"),
         "total_slots": props.get("total_slots"),
         "build_info": props.get("build_info"),
@@ -455,7 +456,8 @@ def render(report: dict) -> str:
         lines.append(f"GPU: {gpu.get('name')} via {gpu.get('driver')}, memory shared with the system")
         lines.append(
             f"Server pid {hw['llama_pid']}, build {srv.get('build_info')}, slots {srv.get('total_slots')}, "
-            f"weights {srv.get('ftype')} ({(srv.get('gguf_bytes') or 0) / 1e6:.0f} MB GGUF)"
+            f"weights {srv.get('ftype')} ({(srv.get('gguf_bytes') or 0) / 1e6:.0f} MB "
+            f"{srv.get('weights_format') or 'GGUF'})"
         )
     # Reports written before the width was measured are EmbeddingGemma 2 at 768.
     dim = report.get("embedding_dim", 768)
@@ -465,8 +467,10 @@ def render(report: dict) -> str:
     lines.append(vector_line)
     shim = srv.get("shim")
     if shim:
+        # Reports from before the MLX server name neither the script nor the runtime.
+        runtime = shim.get("runtime") or f"PyTorch on {shim.get('device')}"
         lines.append(
-            f"Served by serve_clipstral.py (PyTorch on {shim.get('device')}), not llama.cpp: "
+            f"Served by {shim.get('script', 'serve_clipstral.py')} ({runtime}), not llama.cpp: "
             f"{shim.get('weights')}. Photos are resized to {shim.get('image_size')}px on the longer side, "
             f"so every photo size below costs the same. A clip is {shim.get('video_frames')} frames "
             f"at {shim.get('video_size')}px, or every frame if it has fewer."
